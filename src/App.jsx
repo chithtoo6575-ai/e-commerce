@@ -991,7 +991,6 @@ export default function App() {
     }
     setAuthBusy(true)
     try {
-      const email = String(form.get('email') || '').trim()
       const phone = String(form.get('phone') || '').trim()
       if (isPasswordReset) {
         const emailReset = phone.includes('@')
@@ -1024,7 +1023,6 @@ export default function App() {
           ? {
               name: String(form.get('name') || ''),
               phone,
-              email,
               password,
               confirmPassword: String(form.get('confirmPassword') || '')
             }
@@ -1036,12 +1034,11 @@ export default function App() {
       const result = await readJsonResponse(response, isSignup ? 'Unable to create the account.' : 'Unable to log in.')
       if (!response.ok) throw new Error(apiErrorMessage(result, isSignup ? 'Unable to create the account.' : 'Unable to log in.'))
       if (isSignup) {
-        if (!result.challengeId) throw new Error('The registration API returned no verification request.')
-        setAuthChallengeId(result.challengeId)
-        setAuthOtpPurpose('signup')
-        setAuthPhone(email)
-        setAuthFlow('otp')
-        setAuthNotice(result.message || 'A verification code was sent to your email address.')
+        if (!result.customer) throw new Error('Unable to create the account.')
+        setCartSyncReadyFor('')
+        setUser(result.customer)
+        setRoute({ page: 'main' })
+        setAuthFlow('login')
         return
       }
       if (!result.customer) throw new Error('The login API returned no customer profile.')

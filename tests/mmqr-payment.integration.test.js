@@ -198,7 +198,7 @@ test('MMQR payment integration: admin configuration, orders API, and storefront 
         address: 'No. 123 Bogyoke Rd, Yangon'
       },
       paymentAccountId: createdId,
-      paymentSlip: NEW_QR,
+      receipt: { dataUrl: NEW_QR },
       deliveryMethod: 'standard',
       items: [{
         productId: 'prod-mmqr-1',

@@ -2437,24 +2437,34 @@ const server = http.createServer(async (request, response) => {
       return send(response, 200, { customer: customerSafeProfile(customer) })
     }
     if (request.method === 'POST' && url.pathname === '/api/customer/register') {
-      const body = await readBody(request); const name = String(body.name || '').trim(); const email = normalizeEmail(body.email); const phone = normalizePhone(body.phone)
-      if (!name || name.length > 120 || !validEmail(email) || !validPhone(phone) || !validPassword(body.password) || body.password !== body.confirmPassword) return send(response, 400, { error: 'အမည်၊ အီးမေးလ်၊ ဖုန်းနံပါတ်နှင့် အနည်းဆုံး ၈ လုံးရှိသော စကားဝှက်ကို မှန်ကန်စွာ ဖြည့်ပါ။' })
+      const body = await readBody(request)
+      const name = String(body.name || '').trim()
+      const phone = normalizePhone(body.phone)
+      const email = body.email ? normalizeEmail(body.email) : ''
+      if (!name || name.length > 120 || !validPhone(phone) || !validPassword(body.password) || body.password !== body.confirmPassword) {
+        return send(response, 400, { error: 'အမည်၊ ဖုန်းနံပါတ်နှင့် အနည်းဆုံး ၈ လုံးရှိသော စကားဝှက်ကို မှန်ကန်စွာ ဖြည့်ပါ။' })
+      }
       const data = readData(); pruneAuthState(data)
       const ipRetryAfter = authRateLimit(data, `register-ip:${request.socket.remoteAddress || 'unknown'}`, 10, 60 * 60 * 1000)
       if (ipRetryAfter) { writeData(data); return send(response, 429, { error: 'Too many registration attempts. Please try again later.' }, { 'Retry-After': String(ipRetryAfter) }) }
-      const existingEmail = data.customers.find((item) => normalizeEmail(item.email) === email)
-      if (existingEmail?.passwordHash) return send(response, 409, { error: 'ဤအီးမေးလ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။' })
       const existingPhone = data.customers.find((item) => item.phone && normalizePhone(item.phone) === phone)
-      if (existingPhone?.email && normalizeEmail(existingPhone.email) !== email) return send(response, 409, { error: 'ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။' })
-      if (!emailTransport()) return send(response, 503, { error: 'Email verification service is not configured. Please contact support.' })
+      if (existingPhone) { writeData(data); return send(response, 409, { error: 'ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။' }) }
+      if (email) {
+        const existingEmail = data.customers.find((item) => item.email && normalizeEmail(item.email) === email)
+        if (existingEmail?.passwordHash) { writeData(data); return send(response, 409, { error: 'ဤအီးမေးလ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။' }) }
+      }
+      const now = new Date().toISOString()
       const salt = crypto.randomBytes(16).toString('hex')
-      const existing = existingEmail || existingPhone
-      const pendingCustomer = { ...(existing || {}), id: existing?.id || crypto.randomUUID(), name, email, phone, salt, passwordHash: hashPassword(body.password, salt), emailVerified: false, authProvider: 'password', createdAt: existing?.createdAt || new Date().toISOString(), orderIds: existing?.orderIds || [] }
-      const challenge = createAuthChallenge(data, { email, purpose: 'verify', customerId: pendingCustomer.id, pendingCustomer })
-      if (challenge.retryAfter) return send(response, 429, { error: 'Too many code requests. Please try again later.' }, { 'Retry-After': String(challenge.retryAfter) })
-      try { await sendBuyerOtp(email, challenge.otp, 'verify') } catch (mailError) { console.error('[auth] Registration verification email failed:', mailError.message); delete data.authChallenges[challenge.id]; return send(response, 503, { error: 'Unable to send the verification email. Please try again later.' }) }
+      const customer = {
+        id: crypto.randomUUID(), name, phone, email: email || '',
+        phoneVerified: false, emailVerified: false,
+        salt, passwordHash: hashPassword(body.password, salt),
+        authProvider: 'password', createdAt: now, lastLoginAt: now, orderIds: []
+      }
+      data.customers = [customer, ...data.customers]
       writeData(data)
-      return send(response, 201, { challengeId: challenge.id, message: 'Verification code sent.' })
+      const maxAge = 2592000
+      return send(response, 201, { customer: customerSafeProfile(customer) }, { 'Set-Cookie': customerCookieHeader(createCustomerSession(customer, maxAge), maxAge) })
     }
     if (request.method === 'POST' && url.pathname === '/api/customer/otp/resend') {
       const body = await readBody(request); const challengeId = String(body.challengeId || ''); const data = readData(); const previous = data.authChallenges[challengeId]
@@ -2500,7 +2510,6 @@ const server = http.createServer(async (request, response) => {
       const customer = data.customers.find((item) => normalizeEmail(item.email) === email)
       const actual = customer?.salt && customer?.passwordHash ? Buffer.from(hashPassword(String(body?.password || ''), customer.salt), 'hex') : Buffer.alloc(0); const expected = customer?.passwordHash ? Buffer.from(customer.passwordHash, 'hex') : Buffer.alloc(0)
       if (!customer || !expected.length || actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return send(response, 401, { error: 'အီးမေးလ် သို့မဟုတ် စကားဝှက် မမှန်ကန်ပါ။' })
-      if (!customer.emailVerified) return send(response, 403, { error: 'Please verify your email before signing in.' })
       customer.lastLoginAt = new Date().toISOString()
       data.customers = data.customers.map((item) => item.id === customer.id ? customer : item)
       writeData(data)

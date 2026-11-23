@@ -131,20 +131,7 @@ export default function BuyerAuth({
               })}
               required
             />
-            {!forgotPassword && authMode === 'signup' && <>
-              <label className="buyer-auth-label" htmlFor="buyer-email">{tr('Gmail')}</label>
-              <input
-                id="buyer-email"
-                className="buyer-auth-input"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder={tr('Enter your Gmail address')}
-                maxLength={254}
-                required
-              />
-            </>}
+
             {!forgotPassword && <>
               <label className="buyer-auth-label" htmlFor="buyer-password">{tr('Password')}</label>
               <div className="buyer-auth-password-field">
