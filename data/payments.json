@@ -26,25 +26,5 @@
     "bankName": "",
     "accountNumber": "",
     "status": "Active"
-  },
-  "ayapay": {
-    "id": "ayapay",
-    "name": "AYA Pay",
-    "nameMyanmar": "AYA Pay",
-    "type": "wallet",
-    "enabled": false,
-    "accountName": "Chit Htoo",
-    "phoneNumber": "09760586555",
-    "sortOrder": 3
-  },
-  "wavemoney": {
-    "id": "wavemoney",
-    "name": "Wave Money",
-    "nameMyanmar": "Wave Money",
-    "enabled": false,
-    "accountName": "Chit Htoo",
-    "phoneNumber": "09760586555",
-    "type": "wallet",
-    "sortOrder": 4
   }
 }

@@ -6,6 +6,7 @@ import { getProductStock, getProductVariants, hasVariantStock, variantStockKey }
 import { readJsonResponse, apiErrorMessage } from './lib/apiResponse'
 import DesktopApp from './DesktopApp'
 import MobileApp from './MobileApp'
+import HtooCustomerApp from './customer/HtooCustomerApp'
 import './storefront.css'
 import { adminStore } from './admin/adminStore'
 import { fetchSupportChannels, mergeSupportChannels } from './lib/supportChannels'
@@ -631,6 +632,21 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    let active = true
+    refreshPaymentMethods()
+      .then((available) => {
+        if (active) {
+          setPaymentMethods(available)
+          setPaymentMethodsLoaded(true)
+        }
+      })
+      .catch((loadError) => {
+        console.warn('[payments] Initial payment methods load failed.', loadError)
+      })
+    return () => { active = false }
+  }, [refreshPaymentMethods])
+
+  useEffect(() => {
     const callbackUrl = new URL(window.location.href)
     const code = callbackUrl.searchParams.get('code')
     const state = callbackUrl.searchParams.get('state')
@@ -755,6 +771,14 @@ export default function App() {
     }
     return () => { active = false }
   }, [user?.id])
+
+  useEffect(() => {
+    if (catalogStatus !== 'ready' || !products.length) return
+    setCart((current) => {
+      const valid = current.filter((item) => products.some((p) => String(p.id) === String(item.id || item.productId)))
+      return valid.length === current.length ? current : valid
+    })
+  }, [catalogStatus, products])
 
   useEffect(() => {
     if (cartLoadedFor !== (user?.id || 'guest')) return
@@ -1793,14 +1817,195 @@ export default function App() {
     formatPrice
   }
 
+  const allAvailableProducts = useMemo(() => {
+    return Array.isArray(products) ? products.filter(Boolean) : []
+  }, [products])
+
+  const htooWishlistItems = useMemo(() => {
+    const list = Array.isArray(wishlist) ? wishlist : []
+    return allAvailableProducts.filter((p) =>
+      list.some((item) => (typeof item === 'object' ? String(item?.id) : String(item)) === String(p.id))
+    )
+  }, [allAvailableProducts, wishlist])
+
+  const handleHtooAddToCart = (product, quantity = 1) => {
+    if (!product) return false
+    const qty = Math.max(1, Math.trunc(Number(product?.quantity || quantity || 1)))
+    const dbProduct = products.find((p) => String(p.id) === String(product.id || product.productId))
+    if (!dbProduct) {
+      setError('This product is currently unavailable.')
+      return false
+    }
+    const { sizes, colors } = getProductVariants(dbProduct)
+    let selectedVariants = product.selectedVariants || product.variants || {}
+    if ((sizes.length && !sizes.includes(selectedVariants.size)) || (colors.length && !colors.includes(selectedVariants.color))) {
+      // Pick the first in-stock variant combination if quick-added from a product card
+      const candidateSize = sizes.length ? (sizes.find((s) => getProductStock(dbProduct, { size: s, color: colors[0] || '' }) > 0) || sizes[0]) : ''
+      const candidateColor = colors.length ? (colors.find((c) => getProductStock(dbProduct, { size: candidateSize, color: c }) > 0) || colors[0]) : ''
+      selectedVariants = {
+        ...(candidateSize ? { size: candidateSize } : {}),
+        ...(candidateColor ? { color: candidateColor } : {})
+      }
+    }
+    return addToCart({ ...dbProduct, selectedVariants }, qty)
+  }
+
+  const handleHtooOrderSubmit = async (orderPayload) => {
+    const selectedCart = cart.filter((item) => item.selected !== false)
+    if (!selectedCart.length) {
+      throw new Error('Select available cart items before ordering.')
+    }
+
+    // Sync the customer's cart with the server BEFORE submitting POST /api/orders,
+    // otherwise server.js rejects the order with 409 "Your selected cart items changed."
+    if (user?.id) {
+      if (cartSyncRef.current) {
+        try { await cartSyncRef.current } catch {}
+      }
+      await syncCartToAccount(cart)
+    }
+
+    const orderItems = buildCartPayload(selectedCart).map((item) => ({ ...item, selected: true }))
+    if (!orderItems.length) {
+      throw new Error('Your cart is empty.')
+    }
+
+    const orderRequestKey = getOrderRequestKey()
+    const resolvedSubtotal = orderItems.reduce((sum, item) => {
+      const product = products.find((candidate) => String(candidate.id) === String(item.productId))
+      const price = Number(product?.discountPrice ?? product?.price ?? 0)
+      return sum + Math.max(0, Number.isFinite(price) ? price : 0) * item.quantity
+    }, 0)
+
+    const payload = {
+      customer: {
+        userId: user?.id || null,
+        name: String(orderPayload.recipientName || orderPayload.customer?.name || '').trim(),
+        phone: String(orderPayload.recipientPhone || orderPayload.customer?.phone || '').trim(),
+        email: String(user?.email || orderPayload.customer?.email || '').trim(),
+        township: String(orderPayload.shippingAddress?.township || orderPayload.customer?.township || '').trim(),
+        city: String(orderPayload.shippingAddress?.city || orderPayload.customer?.city || '').trim(),
+        address: String(orderPayload.customer?.address || orderPayload.shippingAddress?.addressLine || '').trim()
+      },
+      items: orderItems,
+      subtotal: resolvedSubtotal,
+      deliveryFee: Number(orderPayload.deliveryFee || 0),
+      discount: Number(orderPayload.discount || couponDiscount || 0),
+      couponCode: String(orderPayload.couponCode || (activePromotion ? (activePromotion.code || activePromotion.name) : '') || '').trim(),
+      deliveryMethod: String(orderPayload.deliveryMethod || deliveryMethods[0]?.id || 'standard'),
+      paymentAccountId: String(orderPayload.paymentAccountId || ''),
+      receipt: orderPayload.paymentSlip ? { dataUrl: orderPayload.paymentSlip } : null
+    }
+
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': orderRequestKey,
+        ...(!user?.id ? { 'X-Guest-Order-Key': getGuestOrderAccessKey() } : {})
+      },
+      body: JSON.stringify(payload)
+    })
+
+    const result = await readJsonResponse(response, 'Unable to place order.')
+    if (!response.ok) {
+      if (response.status >= 400 && response.status < 500) clearOrderRequestKey()
+      throw new Error(apiErrorMessage(result, 'Unable to place order.'))
+    }
+
+    if (result.order) {
+      clearOrderRequestKey()
+      const savedOrder = mapCustomerOrder(result.order)
+      setOrders((current) => [savedOrder, ...current.filter((o) => o.id !== savedOrder.id)])
+      setSelectedOrder(savedOrder)
+      setCart((current) => remainingCartFor(result.order, selectedCart, current))
+      setPaymentSlip('')
+      setCoupon('')
+      try { localStorage.removeItem('hto_checkout_draft') } catch {}
+      if (!user?.id) {
+        try { localStorage.setItem('hto_guest_mode', 'true') } catch {}
+        setGuestMode(true)
+      }
+      setError('')
+      return savedOrder
+    }
+    return result
+  }
+
   return (
-    <>
-      <div className="desktop-view">
-        <DesktopApp {...sharedProps} />
-      </div>
-      <div className="mobile-view">
-        <MobileApp {...sharedProps} />
-      </div>
-    </>
+    <HtooCustomerApp
+      user={user}
+      products={products}
+      catalogStatus={catalogStatus}
+      cart={cart}
+      wishlist={htooWishlistItems}
+      orders={orders}
+      storefrontCategories={storefrontCategories}
+      storefrontBanners={storefrontBanners}
+      storefrontNotifications={storefrontNotifications}
+      deliveryMethods={deliveryMethods}
+      cartShippingWeightKg={cartShippingWeightKg}
+      addressBook={addressBook}
+      onAddAddress={addAddress}
+      onUpdateAddress={updateAddress}
+      onRemoveAddress={removeAddress}
+      paymentMethods={paymentMethods}
+      promotions={promotions}
+      coupon={coupon}
+      setCoupon={setCoupon}
+      activePromotion={activePromotion}
+      couponDiscount={couponDiscount}
+      settings={settings}
+      language={language}
+      onLanguageChange={changeCustomerLanguage}
+      onPageChange={(page) => setRoute({ page: page === 'checkout' ? 'checkout' : 'main' })}
+      onClearError={() => setError('')}
+      onAddToCart={handleHtooAddToCart}
+      onUpdateCartQuantity={(item, newQty) => {
+        const currentQty = Number(item.quantity) || 1
+        const delta = newQty - currentQty
+        if (newQty <= 0) {
+          removeFromCart(item.cartKey || item.id)
+        } else {
+          updateQuantity(item.cartKey || item.id, delta)
+        }
+      }}
+      onRemoveCartItem={(item) => {
+        removeFromCart(item.cartKey || item.id)
+      }}
+      onToggleSelectCartItem={(item) => {
+        setCart((current) => current.map((i) => {
+          if ((i.cartKey || i.id) === (item.cartKey || item.id)) {
+            return { ...i, selected: i.selected === false }
+          }
+          return i
+        }))
+      }}
+      onSelectAllCart={(selectAll) => {
+        setCart((current) => current.map((i) => ({ ...i, selected: selectAll })))
+      }}
+      onToggleWishlist={(product) => {
+        toggleWishlist(product.id)
+      }}
+      onSubmitOrder={handleHtooOrderSubmit}
+      authMode={authMode}
+      setAuthMode={setAuthMode}
+      authFlow={authFlow}
+      setAuthFlow={setAuthFlow}
+      otpPurpose={authOtpPurpose}
+      authPhone={authPhone}
+      setAuthPhone={setAuthPhone}
+      authBusy={authBusy}
+      authError={error}
+      authNotice={authNotice}
+      setAuthError={setError}
+      onAuthSubmit={submitAuth}
+      onOtpSubmit={verifyAuthOtp}
+      onResetPassword={resetCustomerPassword}
+      onResendOtp={resendAuthOtp}
+      onTelegramLogin={() => startExternalLogin('telegram')}
+      onLogout={logout}
+      onContactSupport={loadSupportChannels}
+    />
   )
 }

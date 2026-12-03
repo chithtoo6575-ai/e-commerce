@@ -4070,8 +4070,8 @@ const server = http.createServer(async (request, response) => {
         trackingNumber: '',
         deliveryCompany: '',
         paymentRejectionReason: '',
-        status: 'Pending',
-        statusHistory: [{ status: 'Pending', at: orderCreatedAt }],
+        status: 'New',
+        statusHistory: [{ status: 'New', at: orderCreatedAt }],
         createdAt: orderCreatedAt,
         updatedAt: orderCreatedAt
       }
