@@ -1,471 +1,100 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { formatMMK } from '../htooIcons'
 
-export default function CheckoutPage({
-  cart = [],
-  customer = null,
-  addresses = [],
-  paymentMethods = [],
-  settings = {},
-  onSubmitOrder,
-  onBack,
-  onViewOrder
-}) {
-  const safeCart = Array.isArray(cart) ? cart : []
-  const selectedItems = safeCart.filter((item) => item.selected !== false)
+const blankAddress = { fullName: '', phone: '', addressLine: '', mapLocation: '', default: false }
 
+export default function CheckoutPage({ cart = [], products = [], customer = null, addresses = [], onAddAddress, paymentMethods = [], deliveryMethods = [], onSubmitOrder, onBack, onViewOrder }) {
+  const selectedItems = (Array.isArray(cart) ? cart : []).filter((item) => item.selected !== false)
   const safeAddresses = Array.isArray(addresses) ? addresses : []
-  const defaultAddress = safeAddresses.find((a) => a.isDefault) || safeAddresses[0] || null
-
-  const [recipientName, setRecipientName] = useState(defaultAddress?.recipientName || customer?.name || '')
-  const [recipientPhone, setRecipientPhone] = useState(defaultAddress?.phone || customer?.phone || '')
-  const [city, setCity] = useState(defaultAddress?.city || 'Yangon')
-  const [township, setTownship] = useState(defaultAddress?.township || '')
-  const [addressLine, setAddressLine] = useState(defaultAddress?.addressLine || defaultAddress?.address || '')
-  const [notes, setNotes] = useState('')
-
-  const [deliveryMethod, setDeliveryMethod] = useState('standard')
+  const safeDeliveryMethods = Array.isArray(deliveryMethods) ? deliveryMethods.filter((method) => method?.id && method.rate) : []
   const safePayments = Array.isArray(paymentMethods) ? paymentMethods : []
-  const [paymentMethodId, setPaymentMethodId] = useState(safePayments[0]?.id || 'kbzpay')
+  const defaultAddress = safeAddresses.find((address) => address.default || address.isDefault) || safeAddresses[0] || null
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultAddress?.id || '')
+  const [newAddress, setNewAddress] = useState(blankAddress)
+  const [isAddingAddress, setIsAddingAddress] = useState(false)
+  const [recipientName, setRecipientName] = useState(defaultAddress?.fullName || defaultAddress?.name || customer?.name || '')
+  const [recipientPhone, setRecipientPhone] = useState(defaultAddress?.phone || customer?.phone || '')
+  const [addressLine, setAddressLine] = useState(defaultAddress?.addressLine || defaultAddress?.value || '')
+  const [mapLocation, setMapLocation] = useState(defaultAddress?.mapLocation || '')
+  const [deliveryMethod, setDeliveryMethod] = useState(safeDeliveryMethods[0]?.id || '')
+  const [paymentMethodId, setPaymentMethodId] = useState(safePayments[0]?.id || '')
   const [paymentSlip, setPaymentSlip] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorNotice, setErrorNotice] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmedOrder, setConfirmedOrder] = useState(null)
 
-  const subtotal = selectedItems.reduce((sum, item) => sum + (Number(item.price || 0) * (Number(item.quantity) || 1)), 0)
+  const activeDelivery = safeDeliveryMethods.find((method) => String(method.id) === String(deliveryMethod)) || null
+  const subtotal = selectedItems.reduce((sum, item) => sum + Number(item.price || 0) * (Number(item.quantity) || 1), 0)
+  const selectedWeight = selectedItems.reduce((sum, item) => {
+    const product = products.find((candidate) => String(candidate.id) === String(item.productId || item.id))
+    return sum + Math.max(0, Number(product?.weightKg) || 0) * (Number(item.quantity) || 1)
+  }, 0)
+  const feeFor = (method) => Number(method?.rate?.freeThreshold) > 0 && subtotal >= Number(method.rate.freeThreshold) ? 0 : Math.max(0, Number(method?.rate?.baseFee) || 0) + Math.ceil(Math.max(0, Number(method?.rate?.additionalFee) || 0) * selectedWeight)
+  const deliveryFee = activeDelivery ? feeFor(activeDelivery) : 0
+  const total = subtotal + deliveryFee
+  const activePayment = safePayments.find((payment) => String(payment.id) === String(paymentMethodId)) || null
+  const isCashPayment = activePayment?.type === 'cash' || activePayment?.id === 'cod'
+  const isMmqr = activePayment?.type === 'mmqr' || activePayment?.id === 'mmqr' || /mmqr/i.test(activePayment?.name || '')
 
-  const deliveryFee = deliveryMethod === 'cargate'
-    ? Number(settings?.carGatePickupFee || 20000)
-    : deliveryMethod === 'express'
-      ? 5000
-      : 3000
+  useEffect(() => {
+    const address = safeAddresses.find((item) => String(item.id) === String(selectedAddressId)) || defaultAddress
+    if (!address) return
+    if (String(selectedAddressId) !== String(address.id)) setSelectedAddressId(address.id)
+    setRecipientName(address.fullName || address.name || '')
+    setRecipientPhone(address.phone || '')
+    setAddressLine(address.addressLine || address.value || '')
+    setMapLocation(address.mapLocation || '')
+  }, [safeAddresses, selectedAddressId])
+  useEffect(() => { if (!safeDeliveryMethods.some((method) => String(method.id) === String(deliveryMethod))) setDeliveryMethod(safeDeliveryMethods[0]?.id || '') }, [safeDeliveryMethods, deliveryMethod])
+  useEffect(() => { if (!safePayments.some((payment) => String(payment.id) === String(paymentMethodId))) setPaymentMethodId(safePayments[0]?.id || '') }, [safePayments, paymentMethodId])
 
-  const grandTotal = subtotal + deliveryFee
-
-  // Default payment methods if none provided by backend
-  const availablePayments = paymentMethods.length > 0 ? paymentMethods : [
-    { id: 'kbzpay', name: 'KBZPay', accountName: 'HTOO E-COMMERCE', accountNumber: '09791234567', instructions: 'Please transfer to KBZPay account and attach screenshot.' },
-    { id: 'wavepay', name: 'WavePay', accountName: 'HTOO E-COMMERCE', accountNumber: '09791234567', instructions: 'Transfer to WavePay account and upload transfer slip.' },
-    { id: 'cod', name: 'Cash on Delivery (COD)', accountName: 'Cash', accountNumber: 'COD', instructions: 'Pay cash upon delivery at your doorstep.' }
-  ]
-
-  const activePayment = availablePayments.find((p) => p.id === paymentMethodId) || availablePayments[0]
-
-  const handleSlipUpload = (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      setPaymentSlip(reader.result)
-    }
-    reader.readAsDataURL(file)
+  const selectAddress = (address) => { setSelectedAddressId(address.id || ''); setRecipientName(address.fullName || address.name || ''); setRecipientPhone(address.phone || ''); setAddressLine(address.addressLine || address.value || ''); setMapLocation(address.mapLocation || '') }
+  const saveNewAddress = async () => {
+    if (!newAddress.fullName.trim() || !newAddress.phone.trim() || !newAddress.addressLine.trim()) return setErrorNotice('Enter a full name, phone number and address.')
+    try {
+      const saved = await onAddAddress?.({ ...newAddress, fullName: newAddress.fullName.trim(), phone: newAddress.phone.trim(), addressLine: newAddress.addressLine.trim(), mapLocation: newAddress.mapLocation.trim(), label: 'Address', default: !safeAddresses.length })
+      if (!saved || saved === false) throw new Error('Unable to save this address.')
+      selectAddress(saved); setNewAddress(blankAddress); setIsAddingAddress(false); setErrorNotice('')
+    } catch (error) { setErrorNotice(error.message || 'Unable to save this address.') }
   }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setErrorNotice('')
-
-    if (!recipientName.trim()) {
-      setErrorNotice('Please provide recipient name.')
-      return
-    }
-    if (!recipientPhone.trim()) {
-      setErrorNotice('Please provide contact phone number.')
-      return
-    }
-    if (!addressLine.trim()) {
-      setErrorNotice('Please provide shipping address.')
-      return
-    }
-
-    const orderPayload = {
-      customer: {
-        userId: customer?.id || undefined,
-        name: recipientName.trim(),
-        phone: recipientPhone.trim(),
-        address: `${addressLine.trim()}, ${township ? township + ', ' : ''}${city}`
-      },
-      shippingAddress: {
-        fullName: recipientName.trim(),
-        phone: recipientPhone.trim(),
-        addressLine: addressLine.trim(),
-        township: township.trim(),
-        city: city.trim()
-      },
-      recipientName: recipientName.trim(),
-      recipientPhone: recipientPhone.trim(),
-      items: selectedItems.map((item) => ({
-        id: item.id || item.productId,
-        productId: item.productId || item.id,
-        name: item.name,
-        price: Number(item.price || 0),
-        quantity: Number(item.quantity || 1),
-        image: item.image || '',
-        variants: item.variants || {}
-      })),
-      deliveryMethod,
-      deliveryFee,
-      shippingFee: deliveryFee,
-      paymentMethod: activePayment?.name || paymentMethodId,
-      paymentAccountId: paymentMethodId,
-      paymentSlip: paymentSlip || undefined,
-      notes: notes.trim(),
-      subtotal,
-      total: grandTotal
-    }
-
+  const handleReceipt = (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) return setErrorNotice('Receipt must be a JPG, PNG, or WebP image no larger than 5 MB.')
+    const reader = new FileReader(); reader.onload = () => setPaymentSlip(typeof reader.result === 'string' ? reader.result : ''); reader.readAsDataURL(file)
+  }
+  const handleSubmit = async (event) => {
+    event.preventDefault(); setErrorNotice('')
+    if (!recipientName.trim() || !recipientPhone.trim() || !addressLine.trim()) return setErrorNotice('Complete the shipping address before placing the order.')
+    if (!selectedItems.length) return setErrorNotice('Select at least one cart item.')
+    if (!activeDelivery) return setErrorNotice('No delivery method is currently enabled by the shop.')
+    if (!activePayment) return setErrorNotice('No payment method is currently available.')
+    if (isMmqr && !(activePayment.mmqrImageUrl || activePayment.qrCode)) return setErrorNotice('MMQR is currently unavailable because the shop owner has not uploaded a QR Code.')
+    if (!isCashPayment && !paymentSlip) return setErrorNotice('Upload your payment receipt before placing this order.')
     setIsSubmitting(true)
     try {
-      const result = await onSubmitOrder(orderPayload)
-      setConfirmedOrder(result || { orderNumber: `HTO-${Date.now().toString().slice(-6)}`, total: grandTotal })
-    } catch (err) {
-      setErrorNotice(err.message || 'Unable to place order. Please check details.')
-    } finally {
-      setIsSubmitting(false)
-    }
+      const result = await onSubmitOrder({ customer: { userId: customer?.id || undefined, name: recipientName.trim(), phone: recipientPhone.trim(), address: addressLine.trim() }, shippingAddress: { fullName: recipientName.trim(), phone: recipientPhone.trim(), addressLine: addressLine.trim(), mapLocation, savedAddressId: selectedAddressId || undefined }, recipientName: recipientName.trim(), recipientPhone: recipientPhone.trim(), items: selectedItems.map((item) => ({ id: item.id || item.productId, productId: item.productId || item.id, name: item.name, price: Number(item.price || 0), quantity: Number(item.quantity || 1), image: item.image || '', variants: item.variants || {} })), deliveryMethod, deliveryFee, shippingFee: deliveryFee, paymentMethod: activePayment.name || paymentMethodId, paymentAccountId: paymentMethodId, paymentSlip: paymentSlip || undefined, subtotal, total })
+      setConfirmedOrder(result || { orderNumber: 'HTO-PENDING', total })
+    } catch (error) { setErrorNotice(error.message || 'Unable to place this order.') } finally { setIsSubmitting(false) }
   }
+  if (confirmedOrder) return <div className="htoo-page-content" style={{ padding: '40px 20px', textAlign: 'center', background: '#f8fafc', minHeight: '100vh' }}><h2 style={{ color: '#0e2042' }}>Order Placed Successfully!</h2><p>Your order has been submitted for processing.</p><strong>{confirmedOrder.orderNumber || confirmedOrder.id}</strong><p style={{ color: '#e61e2b', fontWeight: 800 }}>{formatMMK(confirmedOrder.total || total)}</p><button type="button" className="htoo-btn-primary-action" onClick={() => onViewOrder?.(confirmedOrder)}>View Order Status</button></div>
 
-  // Order Success Screen
-  if (confirmedOrder) {
-    return (
-      <div className="htoo-page-content" style={{ padding: '40px 20px', textAlign: 'center', background: '#f8fafc', minHeight: '100vh' }}>
-        <div style={{
-          width: '76px',
-          height: '76px',
-          borderRadius: '50%',
-          background: '#dcfce7',
-          color: '#16a34a',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: '36px',
-          margin: '0 auto 16px auto'
-        }}>
-          ✓
-        </div>
-        <h2 style={{ fontSize: '20px', fontWeight: '900', color: '#0e2042', marginBottom: '6px' }}>
-          Order Placed Successfully!
-        </h2>
-        <p style={{ fontSize: '13.5px', color: '#64748b', marginBottom: '20px' }}>
-          Thank you for shopping with HTOO E-Commerce. Your order has been placed.
-        </p>
-
-        <div style={{
-          background: '#ffffff',
-          borderRadius: '16px',
-          padding: '18px',
-          border: '1px solid #e2e8f0',
-          textAlign: 'left',
-          marginBottom: '24px',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ color: '#64748b', fontSize: '13px' }}>Order Number:</span>
-            <strong style={{ color: '#1565f6', fontSize: '14px' }}>{confirmedOrder.orderNumber || confirmedOrder.id}</strong>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ color: '#64748b', fontSize: '13px' }}>Recipient:</span>
-            <span style={{ fontWeight: '600', fontSize: '13px', color: '#0e2042' }}>{recipientName}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ color: '#64748b', fontSize: '13px' }}>Phone:</span>
-            <span style={{ fontWeight: '600', fontSize: '13px', color: '#0e2042' }}>{recipientPhone}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #f1f5f9', paddingTop: '8px', marginTop: '8px' }}>
-            <span style={{ fontWeight: '800', color: '#0e2042', fontSize: '14px' }}>Grand Total:</span>
-            <strong style={{ color: '#e61e2b', fontSize: '16px' }}>{formatMMK(confirmedOrder.total || grandTotal)}</strong>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="htoo-btn-primary-action"
-          onClick={() => onViewOrder && onViewOrder(confirmedOrder)}
-          style={{ width: '100%', padding: '14px', fontSize: '15px' }}
-        >
-          View Order Status
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="htoo-page-content" style={{ background: '#f8fafc', minHeight: '100vh' }}>
-      {/* Header */}
-      <div className="htoo-subpage-header">
-        <button type="button" className="htoo-back-btn" onClick={onBack} aria-label="Go Back">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
-        </button>
-        <h1 className="htoo-subpage-title">Checkout</h1>
-        <div style={{ width: '32px' }} />
-      </div>
-
-      <form onSubmit={handleSubmit} style={{ padding: '14px' }}>
-        {errorNotice && (
-          <div style={{ background: '#fee2e2', color: '#dc2626', padding: '10px 14px', borderRadius: '10px', fontSize: '13px', fontWeight: '600', marginBottom: '14px' }}>
-            {errorNotice}
-          </div>
-        )}
-
-        {/* 1. Delivery Address Card */}
-        <div style={{ background: '#ffffff', borderRadius: '14px', padding: '16px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <span style={{ fontSize: '16px' }}>📍</span>
-            <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0e2042', margin: 0 }}>
-              Shipping Address
-            </h3>
-          </div>
-
-          <div className="htoo-form-group">
-            <label className="htoo-form-label">Full Name *</label>
-            <input
-              type="text"
-              required
-              className="htoo-form-input"
-              value={recipientName}
-              onChange={(e) => setRecipientName(e.target.value)}
-              placeholder="e.g. U Htoo Aung"
-            />
-          </div>
-
-          <div className="htoo-form-group">
-            <label className="htoo-form-label">Phone Number *</label>
-            <input
-              type="tel"
-              required
-              className="htoo-form-input"
-              value={recipientPhone}
-              onChange={(e) => setRecipientPhone(e.target.value)}
-              placeholder="09xxxxxxxxx"
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-            <div className="htoo-form-group">
-              <label className="htoo-form-label">City *</label>
-              <input
-                type="text"
-                required
-                className="htoo-form-input"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Yangon / Mandalay"
-              />
-            </div>
-            <div className="htoo-form-group">
-              <label className="htoo-form-label">Township</label>
-              <input
-                type="text"
-                className="htoo-form-input"
-                value={township}
-                onChange={(e) => setTownship(e.target.value)}
-                placeholder="Township"
-              />
-            </div>
-          </div>
-
-          <div className="htoo-form-group" style={{ marginBottom: 0 }}>
-            <label className="htoo-form-label">Street Address *</label>
-            <textarea
-              required
-              rows={2}
-              className="htoo-form-textarea"
-              value={addressLine}
-              onChange={(e) => setAddressLine(e.target.value)}
-              placeholder="House / Room No., Street, Ward"
-            />
-          </div>
-        </div>
-
-        {/* 2. Delivery Method */}
-        <div style={{ background: '#ffffff', borderRadius: '14px', padding: '16px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <span style={{ fontSize: '16px' }}>🚚</span>
-            <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0e2042', margin: 0 }}>
-              Delivery Method
-            </h3>
-          </div>
-
-          <label style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '10px 12px',
-            borderRadius: '10px',
-            border: '1.5px solid',
-            borderColor: deliveryMethod === 'standard' ? '#1565f6' : '#e2e8f0',
-            background: deliveryMethod === 'standard' ? '#eaf3ff' : '#ffffff',
-            marginBottom: '8px',
-            cursor: 'pointer'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <input
-                type="radio"
-                name="deliveryMethod"
-                value="standard"
-                checked={deliveryMethod === 'standard'}
-                onChange={() => setDeliveryMethod('standard')}
-                style={{ accentColor: '#1565f6' }}
-              />
-              <div>
-                <strong style={{ fontSize: '13px', color: '#0e2042', display: 'block' }}>Standard Delivery</strong>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>2-3 business days</span>
-              </div>
-            </div>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0e2042' }}>3,000 MMK</span>
-          </label>
-
-          <label style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '10px 12px',
-            borderRadius: '10px',
-            border: '1.5px solid',
-            borderColor: deliveryMethod === 'express' ? '#1565f6' : '#e2e8f0',
-            background: deliveryMethod === 'express' ? '#eaf3ff' : '#ffffff',
-            marginBottom: '8px',
-            cursor: 'pointer'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <input
-                type="radio"
-                name="deliveryMethod"
-                value="express"
-                checked={deliveryMethod === 'express'}
-                onChange={() => setDeliveryMethod('express')}
-                style={{ accentColor: '#1565f6' }}
-              />
-              <div>
-                <strong style={{ fontSize: '13px', color: '#0e2042', display: 'block' }}>Express Delivery</strong>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>Next-day priority delivery</span>
-              </div>
-            </div>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0e2042' }}>5,000 MMK</span>
-          </label>
-
-          <label style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '10px 12px',
-            borderRadius: '10px',
-            border: '1.5px solid',
-            borderColor: deliveryMethod === 'cargate' ? '#1565f6' : '#e2e8f0',
-            background: deliveryMethod === 'cargate' ? '#eaf3ff' : '#ffffff',
-            cursor: 'pointer'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <input
-                type="radio"
-                name="deliveryMethod"
-                value="cargate"
-                checked={deliveryMethod === 'cargate'}
-                onChange={() => setDeliveryMethod('cargate')}
-                style={{ accentColor: '#1565f6' }}
-              />
-              <div>
-                <strong style={{ fontSize: '13px', color: '#0e2042', display: 'block' }}>Car Gate Pickup</strong>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>Pickup at designated highway bus terminal</span>
-              </div>
-            </div>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0e2042' }}>
-              {formatMMK(settings?.carGatePickupFee || 20000)}
-            </span>
-          </label>
-        </div>
-
-        {/* 3. Payment Method */}
-        <div style={{ background: '#ffffff', borderRadius: '14px', padding: '16px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <span style={{ fontSize: '16px' }}>💳</span>
-            <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0e2042', margin: 0 }}>
-              Payment Method
-            </h3>
-          </div>
-
-          {availablePayments.map((p) => {
-            const isSelected = paymentMethodId === p.id
-            return (
-              <div
-                key={p.id}
-                onClick={() => setPaymentMethodId(p.id)}
-                className={`htoo-payment-card ${isSelected ? 'selected' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  checked={isSelected}
-                  onChange={() => setPaymentMethodId(p.id)}
-                  style={{ accentColor: '#1565f6' }}
-                />
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '13.5px', color: '#0e2042' }}>{p.name}</strong>
-                  </div>
-                  {p.accountNumber && p.accountNumber !== 'COD' && (
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                      Account: <strong>{p.accountNumber}</strong> ({p.accountName})
-                    </div>
-                  )}
-                  {isSelected && p.instructions && (
-                    <div style={{ fontSize: '11.5px', color: '#1565f6', marginTop: '4px' }}>
-                      {p.instructions}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-
-          {/* Payment Slip Upload if not COD */}
-          {paymentMethodId !== 'cod' && (
-            <div style={{ marginTop: '12px', borderTop: '1px solid #f1f5f9', paddingTop: '12px' }}>
-              <label className="htoo-form-label">Payment Slip Screenshot (Optional)</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleSlipUpload}
-                style={{ fontSize: '12px' }}
-              />
-              {paymentSlip && (
-                <div style={{ marginTop: '8px' }}>
-                  <img src={paymentSlip} alt="Slip Preview" style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* 4. Order Summary Review */}
-        <div className="htoo-summary-card">
-          <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0e2042', margin: '0 0 10px 0' }}>
-            Order Items ({selectedItems.length})
-          </h3>
-          {selectedItems.map((item) => (
-            <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '6px', color: '#334155' }}>
-              <span>{item.name} × {item.quantity}</span>
-              <span style={{ fontWeight: '600' }}>{formatMMK(item.price * item.quantity)}</span>
-            </div>
-          ))}
-          <div className="htoo-summary-total">
-            <span>Total Payable</span>
-            <span>{formatMMK(grandTotal)}</span>
-          </div>
-        </div>
-
-        {/* Place Order Button */}
-        <button
-          type="submit"
-          className="htoo-btn-primary-action"
-          disabled={isSubmitting}
-          style={{ width: '100%', marginTop: '16px', padding: '14px', fontSize: '15px' }}
-        >
-          {isSubmitting ? 'Placing Order…' : `Place Order (${formatMMK(grandTotal)})`}
-        </button>
-      </form>
-    </div>
-  )
+  const newInput = (field, label, type = 'text') => <div className="htoo-form-group"><label className="htoo-form-label">{label}</label><input className="htoo-form-input" type={type} value={newAddress[field]} onChange={(event) => setNewAddress((current) => ({ ...current, [field]: event.target.value }))} /></div>
+  return <div className="htoo-page-content" style={{ background: '#f8fafc', minHeight: '100vh' }}>
+    <div className="htoo-subpage-header"><button type="button" className="htoo-back-btn" onClick={onBack} aria-label="Go Back">‹</button><h1 className="htoo-subpage-title">Checkout</h1><div style={{ width: 32 }} /></div>
+    <form onSubmit={handleSubmit} style={{ padding: 14 }}>
+      {errorNotice && <div role="alert" style={{ background: '#fee2e2', color: '#dc2626', padding: '10px 14px', borderRadius: 10, marginBottom: 14, fontSize: 13 }}>{errorNotice}</div>}
+      <section className="htoo-summary-card"><h3>1. Shipping Address</h3>
+        {safeAddresses.length ? <div className="htoo-form-group"><label className="htoo-form-label" htmlFor="checkout-address">Change Address</label><select id="checkout-address" className="htoo-form-input" value={selectedAddressId} onChange={(event) => { const address = safeAddresses.find((item) => String(item.id) === event.target.value); if (address) selectAddress(address) }}>{safeAddresses.map((address) => <option key={address.id} value={address.id}>{address.fullName || address.name || 'Address'}{address.default || address.isDefault ? ' (Default)' : ''} — {address.addressLine || address.value || ''}</option>)}</select></div> : <p style={{ color: '#64748b', fontSize: 13 }}>No saved address yet.</p>}
+        <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 12 }}><strong>{recipientName}</strong><div>{recipientPhone}</div><div>{addressLine}</div>{mapLocation && <a href={mapLocation} target="_blank" rel="noreferrer">Open Google Maps</a>}</div>
+        <button type="button" onClick={() => setIsAddingAddress((value) => !value)} style={{ border: 0, background: 'none', color: '#1565f6', fontWeight: 700, padding: '12px 0 0' }}>{isAddingAddress ? 'Cancel' : '+ Add New Address'}</button>
+        {isAddingAddress && <div style={{ marginTop: 10 }}>{newInput('fullName', 'Full Name *')}{newInput('phone', 'Phone Number *', 'tel')}<div className="htoo-form-group"><label className="htoo-form-label">Address *</label><textarea className="htoo-form-textarea" value={newAddress.addressLine} onChange={(event) => setNewAddress((current) => ({ ...current, addressLine: event.target.value }))} /></div>{newInput('mapLocation', 'Google Maps Link (optional)', 'url')}<button type="button" className="htoo-btn-primary-action" onClick={saveNewAddress}>Save Address</button></div>}
+      </section>
+      <section className="htoo-summary-card"><h3>2. Order Items ({selectedItems.length})</h3>{selectedItems.map((item, index) => <div key={`${item.cartKey || item.id || index}:${item.variants?.size || ''}:${item.variants?.color || ''}`} style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}><img src={item.image} alt={item.name || 'Product'} style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 8 }} /><span style={{ flex: 1 }}>{item.name}<br /><small>Qty: {Number(item.quantity) || 1}</small></span><strong>{formatMMK(Number(item.price || 0) * (Number(item.quantity) || 1))}</strong></div>)}</section>
+      <section className="htoo-summary-card"><h3>3. Delivery Method</h3>{safeDeliveryMethods.length ? safeDeliveryMethods.map((method) => <label key={method.id} style={{ display: 'flex', justifyContent: 'space-between', padding: 10, borderBottom: '1px solid #e2e8f0' }}><span><input type="radio" name="deliveryMethod" checked={String(deliveryMethod) === String(method.id)} onChange={() => setDeliveryMethod(method.id)} /> {method.label}</span><strong>{formatMMK(feeFor(method))}</strong></label>) : <p style={{ color: '#64748b' }}>No delivery method is currently enabled by the shop owner.</p>}</section>
+      <section className="htoo-summary-card"><h3>4. Order Summary</h3><div className="htoo-summary-row"><span>Product Subtotal</span><span>{formatMMK(subtotal)}</span></div><div className="htoo-summary-row"><span>Delivery Fee</span><span>{formatMMK(deliveryFee)}</span></div><div className="htoo-summary-total"><span>Total Payable</span><span>{formatMMK(total)}</span></div></section>
+      <section className="htoo-summary-card"><h3>5. Payment Method</h3>{safePayments.length ? safePayments.map((payment) => <label key={payment.id} className={`htoo-payment-card ${String(paymentMethodId) === String(payment.id) ? 'selected' : ''}`}><input type="radio" name="paymentMethod" checked={String(paymentMethodId) === String(payment.id)} onChange={() => setPaymentMethodId(payment.id)} /> <strong>{payment.name}</strong></label>) : <p>No payment methods are currently available.</p>}{isMmqr && (activePayment.mmqrImageUrl || activePayment.qrCode) ? <div style={{ marginTop: 12 }}><img src={activePayment.mmqrImageUrl || activePayment.qrCode} alt="Shop owner's MMQR" style={{ width: 220, maxWidth: '100%' }} /><p>Transfer the payment using this MMQR, then upload your receipt.</p></div> : isMmqr ? <p style={{ color: '#b45309' }}>MMQR is currently unavailable because the shop owner has not uploaded a QR Code.</p> : null}{!isCashPayment && <div style={{ marginTop: 12 }}><label className="htoo-form-label">Upload Payment Receipt *</label><input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleReceipt} />{paymentSlip && <img src={paymentSlip} alt="Payment receipt preview" style={{ display: 'block', marginTop: 8, width: 120, height: 120, objectFit: 'cover', borderRadius: 8 }} />}</div>}</section>
+      <button type="submit" className="htoo-btn-primary-action" disabled={isSubmitting} style={{ width: '100%', marginTop: 16, padding: 14 }}>{isSubmitting ? 'Placing Order…' : `Place Order (${formatMMK(total)})`}</button>
+    </form>
+  </div>
 }

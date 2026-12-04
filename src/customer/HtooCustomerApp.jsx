@@ -27,6 +27,10 @@ export default function HtooCustomerApp({
   orders = [],
   storefrontCategories = [],
   paymentMethods = [],
+  deliveryMethods = [],
+  cartShippingWeightKg = 0,
+  addresses = [],
+  onAddAddress,
   settings = {},
   language = 'en',
   onLanguageChange,
@@ -60,7 +64,6 @@ export default function HtooCustomerApp({
   onLogout,
   // Addresses
   addressBook = [],
-  onAddAddress,
   onUpdateAddress,
   onRemoveAddress,
   // Support
@@ -141,16 +144,17 @@ export default function HtooCustomerApp({
   // Add to cart with feedback
   const handleAddToCart = (product) => {
     if (onAddToCart) {
-      onAddToCart(product)
-      showToast(`Added "${product.name}" to cart`)
+      const added = onAddToCart(product)
+      if (added) showToast(`Added "${product.name}" to cart`)
+      return added
     }
+    return false
   }
 
   // Buy Now: Add to cart and immediately proceed to Checkout
   const handleBuyNow = (product) => {
-    if (onAddToCart) {
-      onAddToCart(product)
-    }
+    const added = handleAddToCart(product)
+    if (!added) return
     setCurrentPage('checkout')
     safeScrollToTop()
   }
@@ -261,8 +265,13 @@ export default function HtooCustomerApp({
         return (
           <CheckoutPage
             cart={cart}
+            products={products}
             customer={user}
+            addresses={addresses}
+            onAddAddress={onAddAddress}
             paymentMethods={paymentMethods}
+            deliveryMethods={deliveryMethods}
+            cartShippingWeightKg={cartShippingWeightKg}
             settings={settings}
             onSubmitOrder={handleOrderSubmission}
             onBack={() => setCurrentPage('cart')}

@@ -1,13 +1,8 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { formatMMK } from '../htooIcons'
 
 export default function CartPage({
   cart = [],
-  promotions = [],
-  coupon = '',
-  setCoupon,
-  activePromotion = null,
-  couponDiscount = 0,
   onUpdateQuantity,
   onRemoveItem,
   onToggleSelect,
@@ -15,46 +10,11 @@ export default function CartPage({
   onProceedToCheckout,
   onStartShopping
 }) {
-  const [couponInput, setCouponInput] = useState(coupon || '')
-  const [couponNotice, setCouponNotice] = useState('')
-
   const safeCart = Array.isArray(cart) ? cart : []
   const allSelected = safeCart.length > 0 && safeCart.every((item) => item.selected !== false)
   const selectedItems = safeCart.filter((item) => item.selected !== false)
 
-  const subtotal = selectedItems.reduce((sum, item) => {
-    return sum + (Number(item.price || 0) * (Number(item.quantity) || 1))
-  }, 0)
 
-  const discountAmount = activePromotion ? Number(couponDiscount || 0) : 0
-  const grandTotal = Math.max(0, subtotal - discountAmount)
-
-  const handleApplyCoupon = (e) => {
-    e.preventDefault()
-    const code = couponInput.trim().toUpperCase()
-    if (!code) {
-      if (setCoupon) setCoupon('')
-      setCouponNotice('')
-      return
-    }
-    const now = new Date().toISOString().slice(0, 10)
-    const matched = (Array.isArray(promotions) ? promotions : []).find((promotion) => {
-      const promoCode = String(promotion.code || promotion.name || '').trim().toUpperCase()
-      return promotion.enabled !== false &&
-        promoCode === code &&
-        (!promotion.startsAt || promotion.startsAt <= now) &&
-        (!promotion.endsAt || promotion.endsAt >= now) &&
-        (!promotion.usageLimit || Number(promotion.usageCount || 0) < Number(promotion.usageLimit)) &&
-        subtotal >= Number(promotion.minimumOrder || 0)
-    })
-    if (matched) {
-      if (setCoupon) setCoupon(code)
-      setCouponNotice(`Promo "${matched.name || code}" applied!`)
-    } else {
-      if (setCoupon) setCoupon('')
-      setCouponNotice('Invalid or expired promo code.')
-    }
-  }
 
   if (!safeCart || safeCart.length === 0) {
     return (
@@ -192,77 +152,14 @@ export default function CartPage({
           )
         })}
 
-        {/* Promo Coupon Form */}
-        <div style={{
-          background: '#ffffff',
-          borderRadius: '12px',
-          padding: '12px',
-          border: '1px solid #e2e8f0',
-          marginTop: '10px'
-        }}>
-          <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '8px' }}>
-            <input
-              type="text"
-              placeholder="Enter promo code"
-              value={couponInput}
-              onChange={(e) => setCouponInput(e.target.value)}
-              className="htoo-form-input"
-              style={{ padding: '8px 12px', fontSize: '13px' }}
-            />
-            <button
-              type="submit"
-              style={{
-                background: '#0e2042',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '0 16px',
-                fontSize: '12px',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
-            >
-              Apply
-            </button>
-          </form>
-          {couponNotice && (
-            <div style={{ fontSize: '12px', marginTop: '6px', color: activePromotion ? '#16a34a' : '#ef4444', fontWeight: '600' }}>
-              {couponNotice}
-            </div>
-          )}
-        </div>
 
-        {/* Summary Card */}
-        <div className="htoo-summary-card">
-          <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0e2042', margin: '0 0 12px 0' }}>
-            Order Summary
-          </h3>
-          <div className="htoo-summary-row">
-            <span>Subtotal ({selectedItems.length} items)</span>
-            <span style={{ fontWeight: '700', color: '#0e2042' }}>{formatMMK(subtotal)}</span>
-          </div>
-          {discountAmount > 0 && (
-            <div className="htoo-summary-row" style={{ color: '#16a34a' }}>
-              <span>Promotional Discount</span>
-              <span style={{ fontWeight: '700' }}>-{formatMMK(discountAmount)}</span>
-            </div>
-          )}
-          <div className="htoo-summary-row">
-            <span>Delivery Fee</span>
-            <span style={{ fontWeight: '600', color: '#64748b' }}>Calculated at checkout</span>
-          </div>
-          <div className="htoo-summary-total">
-            <span>Estimated Total</span>
-            <span>{formatMMK(grandTotal)}</span>
-          </div>
-        </div>
 
         {/* Proceed to Checkout Button */}
         <button
           type="button"
           className="htoo-btn-primary-action"
           disabled={selectedItems.length === 0}
-          onClick={() => onProceedToCheckout && onProceedToCheckout({ selectedItems, subtotal, discountAmount, grandTotal })}
+          onClick={() => onProceedToCheckout && onProceedToCheckout()}
           style={{ width: '100%', marginTop: '16px', padding: '14px', fontSize: '15px' }}
         >
           Proceed to Checkout ({selectedItems.length})

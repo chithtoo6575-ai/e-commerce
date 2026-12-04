@@ -77,17 +77,6 @@ body.storefront-app {
   box-shadow: 0 2px 10px rgba(13, 82, 236, 0.2);
 }
 
-.htoo-status-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 600;
-  padding-bottom: 8px;
-  opacity: 0.95;
-  color: #ffffff;
-}
-
 .htoo-header-main {
   display: flex;
   align-items: center;
@@ -557,7 +546,8 @@ body.storefront-app {
   transform: translateX(-50%);
   width: 100%;
   max-width: 480px;
-  height: 62px;
+  height: calc(62px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
   background-color: #ffffff;
   border-top: 1px solid var(--htoo-border);
   display: flex;
@@ -668,6 +658,7 @@ body.storefront-app {
 .htoo-product-detail-view {
   background: #ffffff;
   min-height: calc(100vh - 60px);
+  padding-bottom: calc(150px + env(safe-area-inset-bottom));
 }
 
 .htoo-gallery-main {
@@ -790,7 +781,7 @@ body.storefront-app {
 
 .htoo-action-bar-sticky {
   position: fixed;
-  bottom: 0;
+  bottom: calc(62px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: 100%;

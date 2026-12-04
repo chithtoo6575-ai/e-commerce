@@ -603,9 +603,17 @@ function customerAddressFields(body, existing = {}) {
   const region = String(body.region ?? body.city ?? existing.region ?? '').trim()
   const township = String(body.township ?? existing.township ?? '').trim()
   const mapLocation = String(body.mapLocation ?? existing.mapLocation ?? '').trim()
-  const label = String(body.label ?? existing.label ?? 'Home').trim()
+  const label = String(body.label ?? existing.label ?? 'Address').trim()
+  const validMapLocation = !mapLocation || (() => {
+    try {
+      const url = new URL(mapLocation)
+      return url.protocol === 'https:' || url.protocol === 'http:'
+    } catch {
+      return false
+    }
+  })()
   if (!fullName || fullName.length > 120 || !validPhone(phone) || !addressLine || addressLine.length > 1000 ||
-    region.length > 120 || township.length > 120 || mapLocation.length > 200 || !label || label.length > 40) return null
+    region.length > 120 || township.length > 120 || mapLocation.length > 200 || !validMapLocation || !label || label.length > 40) return null
   return {
     label,
     fullName,
@@ -3996,8 +4004,7 @@ const server = http.createServer(async (request, response) => {
       const deliveryMethodId = String(requestedOrder.deliveryMethod || '')
       const selectedShippingRate = data.shippingRates.find((rate) => rate.id === deliveryMethodId && rate.status === 'Active')
       const hasActiveShippingRates = data.shippingRates.some((rate) => rate.status === 'Active')
-      const isLegacyDeliveryMethod = deliveryMethodId === 'cargate' || (!hasActiveShippingRates && deliveryMethodId === 'standard')
-      if (!selectedShippingRate && !isLegacyDeliveryMethod) return send(response, 400, { error: 'Select a valid delivery method.' })
+      if (!selectedShippingRate) return send(response, 400, { error: hasActiveShippingRates ? 'Select a valid delivery method.' : 'No delivery methods are currently available.' })
       const isFreeShipping = selectedShippingRate && Number(selectedShippingRate.freeThreshold) > 0 && subtotal >= Number(selectedShippingRate.freeThreshold)
       const shippingWeightKg = items.reduce((totalWeight, item) => {
         const product = data.products.find((candidate) => String(candidate.id) === String(item.productId))
@@ -4005,11 +4012,11 @@ const server = http.createServer(async (request, response) => {
       }, 0)
       const deliveryFee = selectedShippingRate
         ? isFreeShipping ? 0 : Math.max(0, Number(selectedShippingRate.baseFee) || 0) + Math.ceil(Math.max(0, Number(selectedShippingRate.additionalFee) || 0) * shippingWeightKg)
-        : deliveryMethodId === 'cargate' ? Math.max(0, Number(readSettings().carGatePickupFee) || 0) : 0
+        : 0
       if (!Number.isSafeInteger(deliveryFee)) return send(response, 400, { error: 'The selected shipping rate exceeds the supported order amount.' })
       const deliveryMethodLabel = selectedShippingRate
         ? `${selectedShippingRate.region} · ${selectedShippingRate.deliveryType}`
-        : deliveryMethodId === 'cargate' ? 'Car Gate Pickup' : 'Standard Delivery'
+        : ''
       const couponCode = String(requestedOrder.couponCode || '').trim().toUpperCase()
       const promotion = couponCode ? data.promotions.find((item) => item.enabled && String(item.code || item.name).trim().toUpperCase() === couponCode) : null
       if (couponCode && !promotion) return send(response, 400, { error: 'That promotion is no longer active.' })
@@ -4046,8 +4053,10 @@ const server = http.createServer(async (request, response) => {
           address: customerAddress,
           township: String(requestedOrder.customer?.township || '').trim(),
           city: String(requestedOrder.customer?.city || '').trim(),
-          region: String(requestedOrder.customer?.region || '').trim()
+          region: String(requestedOrder.customer?.region || '').trim(),
+          googleMapsLink: String(requestedOrder.customer?.deliveryAddress?.mapLocation || '').trim()
         },
+        shippingAddress: requestedOrder.customer?.deliveryAddress || null,
         items,
         subtotal,
         deliveryFee,

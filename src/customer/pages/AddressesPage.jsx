@@ -1,11 +1,8 @@
 import React, { useState } from "react";
 
 const EMPTY_FORM = {
-  label: "Home",
   fullName: "",
   phone: "",
-  region: "",
-  township: "",
   addressLine: "",
   mapLocation: "",
   default: false,
@@ -35,11 +32,8 @@ export default function AddressesPage({
   const openEdit = (address) => {
     setEditingId(address.id);
     setForm({
-      label: address.label || "Home",
       fullName: address.fullName || address.name || "",
       phone: address.phone || "",
-      region: address.region || address.city || "",
-      township: address.township || "",
       addressLine: address.addressLine || address.value || "",
       mapLocation: address.mapLocation || "",
       default: Boolean(address.default || address.isDefault),
@@ -75,11 +69,11 @@ export default function AddressesPage({
     }
     setBusy(true);
     const payload = {
-      label: form.label.trim() || "Home",
+      label: "Address",
       fullName: form.fullName.trim(),
       phone: form.phone.trim(),
-      region: form.region.trim(),
-      township: form.township.trim(),
+      region: "",
+      township: "",
       addressLine: form.addressLine.trim(),
       mapLocation: form.mapLocation.trim(),
       default: Boolean(form.default),
@@ -90,18 +84,16 @@ export default function AddressesPage({
         ok = await onUpdateAddress?.(editingId, payload);
       } else {
         ok = await onAddAddress?.(payload);
-        if (ok) setShowForm(false);
       }
-      if (ok === false) {
+      if (!ok) {
         setFormError(
           "Unable to save this address. Please check the details and try again.",
         );
-      } else if (editingId) {
-        closeForm();
       } else {
-        setForm({ ...EMPTY_FORM, default: false });
-        setFormError("");
+        closeForm();
       }
+    } catch (saveError) {
+      setFormError(saveError.message || "Unable to save this address. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -110,7 +102,25 @@ export default function AddressesPage({
   const removeAddress = async (addressId) => {
     setBusy(true);
     try {
-      await onRemoveAddress?.(addressId);
+      const removed = await onRemoveAddress?.(addressId);
+      if (removed === false) setFormError("Unable to delete this address. Please try again.");
+      else setFormError("");
+    } catch (removeError) {
+      setFormError(removeError.message || "Unable to delete this address. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setDefaultAddress = async (address) => {
+    if (address.default || address.isDefault || !onUpdateAddress) return;
+    setBusy(true);
+    try {
+      const updated = await onUpdateAddress(address.id, { ...address, default: true, isDefault: true });
+      if (updated === false) setFormError("Unable to set the default address. Please try again.");
+      else setFormError("");
+    } catch (updateError) {
+      setFormError(updateError.message || "Unable to set the default address. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -156,7 +166,7 @@ export default function AddressesPage({
         <div style={{ width: "32px" }} />
       </div>
 
-      <div style={{ padding: "14px" }}>
+      <div style={{ padding: "14px", width: "100%", maxWidth: "680px", boxSizing: "border-box", margin: "0 auto" }}>
         {!showForm && (
           <button
             type="button"
@@ -182,6 +192,8 @@ export default function AddressesPage({
               border: "1px solid #e2e8f0",
               padding: "16px",
               marginBottom: "14px",
+              boxSizing: "border-box",
+              width: "100%",
             }}
           >
             <div
@@ -195,81 +207,25 @@ export default function AddressesPage({
               {editingId ? "Edit Address" : "New Address"}
             </div>
 
-            <div style={{ display: "flex", gap: "8px", marginBottom: "10px" }}>
-              {["Home", "Office", "Other"].map((labelOption) => (
-                <button
-                  key={labelOption}
-                  type="button"
-                  onClick={() =>
-                    setForm((current) => ({ ...current, label: labelOption }))
-                  }
-                  style={{
-                    flex: 1,
-                    padding: "9px 4px",
-                    borderRadius: "10px",
-                    border:
-                      form.label === labelOption
-                        ? "1.5px solid #1565f6"
-                        : "1px solid #e2e8f0",
-                    background:
-                      form.label === labelOption ? "#eaf3ff" : "#ffffff",
-                    color: form.label === labelOption ? "#1565f6" : "#64748b",
-                    fontSize: "12.5px",
-                    fontWeight: "700",
-                    cursor: "pointer",
-                  }}
-                >
-                  {labelOption}
-                </button>
-              ))}
-            </div>
 
-            <div style={{ marginBottom: "10px" }}>
-              <input
-                style={inputStyle}
-                placeholder="Full Name"
-                value={form.fullName}
-                onChange={setField("fullName")}
-              />
-            </div>
-            <div style={{ marginBottom: "10px" }}>
-              <input
-                style={inputStyle}
-                placeholder="Phone Number"
-                inputMode="tel"
-                value={form.phone}
-                onChange={setField("phone")}
-              />
-            </div>
-            <div style={{ display: "flex", gap: "8px", marginBottom: "10px" }}>
-              <input
-                style={inputStyle}
-                placeholder="Region / City"
-                value={form.region}
-                onChange={setField("region")}
-              />
-              <input
-                style={inputStyle}
-                placeholder="Township"
-                value={form.township}
-                onChange={setField("township")}
-              />
-            </div>
-            <div style={{ marginBottom: "10px" }}>
-              <textarea
-                style={{ ...inputStyle, minHeight: "72px", resize: "vertical" }}
-                placeholder="Street address, building, apartment..."
-                value={form.addressLine}
-                onChange={setField("addressLine")}
-              />
-            </div>
-            <div style={{ marginBottom: "10px" }}>
-              <input
-                style={inputStyle}
-                placeholder="Google Maps link (optional)"
-                value={form.mapLocation}
-                onChange={setField("mapLocation")}
-              />
+
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "12px" }}>
+              <label style={{ display: "grid", gap: "6px", fontSize: "12.5px", fontWeight: "700", color: "#334155" }}>
+                Full Name *
+                <input style={inputStyle} placeholder="Full Name" autoComplete="name" value={form.fullName} onChange={setField("fullName")} required />
+              </label>
+              <label style={{ display: "grid", gap: "6px", fontSize: "12.5px", fontWeight: "700", color: "#334155" }}>
+                Phone Number *
+                <input style={inputStyle} placeholder="Phone Number" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={setField("phone")} required />
+              </label>
+              <label style={{ display: "grid", gap: "6px", fontSize: "12.5px", fontWeight: "700", color: "#334155" }}>
+                Address *
+                <textarea style={{ ...inputStyle, minHeight: "90px", resize: "vertical" }} placeholder="House number, street, building, apartment..." autoComplete="street-address" value={form.addressLine} onChange={setField("addressLine")} required />
+              </label>
+              <label style={{ display: "grid", gap: "6px", fontSize: "12.5px", fontWeight: "700", color: "#334155" }}>
+                Google Maps Link <span style={{ fontWeight: "400", color: "#64748b" }}>(optional)</span>
+                <input style={inputStyle} placeholder="https://maps.google.com/..." type="url" inputMode="url" value={form.mapLocation} onChange={setField("mapLocation")} />
+              </label>
             </div>
 
             <label
@@ -293,7 +249,7 @@ export default function AddressesPage({
                   color: "#334155",
                 }}
               >
-                Set as default address
+                Set as Default Address
               </span>
             </label>
 
@@ -409,7 +365,7 @@ export default function AddressesPage({
                         color: "#0e2042",
                       }}
                     >
-                      {address.label || "Home"}
+                      Delivery Address
                     </span>
                     {(address.default || address.isDefault) && (
                       <span
@@ -458,12 +414,21 @@ export default function AddressesPage({
                     fontSize: "12.5px",
                     color: "#64748b",
                     lineHeight: "1.45",
+                    overflowWrap: "anywhere",
                   }}
                 >
                   {address.addressLine || address.value || ""}
-                  {address.township ? `, ${address.township}` : ""}
-                  {address.region ? `, ${address.region}` : ""}
                 </div>
+                {address.mapLocation && (
+                  <a href={address.mapLocation} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: "6px", color: "#1565f6", fontSize: "12.5px", fontWeight: "600", overflowWrap: "anywhere" }}>
+                    Open Google Maps
+                  </a>
+                )}
+                {!(address.default || address.isDefault) && (
+                  <button type="button" onClick={() => setDefaultAddress(address)} disabled={busy} style={{ marginTop: "10px", marginRight: "16px", background: "none", border: "none", color: "#1565f6", fontSize: "12px", fontWeight: "700", cursor: busy ? "default" : "pointer", padding: 0 }}>
+                    Set as default
+                  </button>
+                )}
                 {!showForm && (
                   <button
                     type="button"

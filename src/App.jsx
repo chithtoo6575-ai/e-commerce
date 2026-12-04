@@ -211,11 +211,6 @@ function buildCategoryTree(categories, subCategories) {
   ]))
 }
 
-const DELIVERY_METHODS = [
-  { id: 'standard', label: 'Standard Delivery' },
-  { id: 'cargate', label: 'Car Gate Pickup' }
-]
-
 const initialFilters = {
   size: '',
   color: '',
@@ -378,7 +373,7 @@ export default function App() {
   const [deepLinkOrderId, setDeepLinkOrderId] = useState(() => new URLSearchParams(window.location.search).get('order') || '')
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [error, setError] = useState('')
-  const [settings, setSettings] = useState({ carGatePickupFee: 20000 })
+  const [settings, setSettings] = useState({})
   const [checkoutForm, setCheckoutForm] = useState({
     name: '',
     phone: '',
@@ -386,7 +381,7 @@ export default function App() {
     township: '',
     city: '',
     shippingAddress: '',
-    deliveryMethod: DELIVERY_METHODS[0].id,
+    deliveryMethod: '',
     paymentAccountId: '',
   })
 
@@ -940,28 +935,23 @@ export default function App() {
     const quantity = Number.isSafeInteger(item.quantity) && item.quantity > 0 ? item.quantity : 0
     return totalWeight + weightKg * quantity
   }, 0), [cart, products])
-  const deliveryMethods = useMemo(() => [
-    ...(storefrontShippingRates.length ? storefrontShippingRates.map((rate) => ({
+  const deliveryMethods = useMemo(() => storefrontShippingRates.map((rate) => ({
       id: rate.id,
       label: `${rate.region} · ${rate.deliveryType}`,
       rate
-    })) : [{ id: 'standard', label: 'Standard Delivery' }]),
-    { id: 'cargate', label: 'Car Gate Pickup' }
-  ], [storefrontShippingRates])
+    })), [storefrontShippingRates])
   const selectedShippingRate = storefrontShippingRates.find((rate) => rate.id === checkoutForm.deliveryMethod)
   const deliveryFee = selectedShippingRate
     ? Number(selectedShippingRate.freeThreshold) > 0 && cartSubtotal >= Number(selectedShippingRate.freeThreshold)
       ? 0
       : Math.max(0, Number(selectedShippingRate.baseFee) || 0) +
         Math.ceil(Math.max(0, Number(selectedShippingRate.additionalFee) || 0) * cartShippingWeightKg)
-    : checkoutForm.deliveryMethod === 'cargate'
-      ? Math.max(0, Number(settings.carGatePickupFee) || 0)
-      : 0
+    : 0
   useEffect(() => {
     if (!deliveryMethods.some((method) => method.id === checkoutForm.deliveryMethod)) {
       setCheckoutForm((current) => deliveryMethods.some((method) => method.id === current.deliveryMethod)
         ? current
-        : { ...current, deliveryMethod: deliveryMethods[0]?.id || 'standard' })
+        : { ...current, deliveryMethod: deliveryMethods[0]?.id || '' })
     }
   }, [deliveryMethods, checkoutForm.deliveryMethod])
   // No silent fallback to the first account: while the customer is choosing a
@@ -1885,14 +1875,16 @@ export default function App() {
         email: String(user?.email || orderPayload.customer?.email || '').trim(),
         township: String(orderPayload.shippingAddress?.township || orderPayload.customer?.township || '').trim(),
         city: String(orderPayload.shippingAddress?.city || orderPayload.customer?.city || '').trim(),
-        address: String(orderPayload.customer?.address || orderPayload.shippingAddress?.addressLine || '').trim()
+        address: String(orderPayload.customer?.address || orderPayload.shippingAddress?.addressLine || '').trim(),
+        deliveryAddress: orderPayload.shippingAddress || null
       },
       items: orderItems,
       subtotal: resolvedSubtotal,
       deliveryFee: Number(orderPayload.deliveryFee || 0),
       discount: Number(orderPayload.discount || couponDiscount || 0),
       couponCode: String(orderPayload.couponCode || (activePromotion ? (activePromotion.code || activePromotion.name) : '') || '').trim(),
-      deliveryMethod: String(orderPayload.deliveryMethod || deliveryMethods[0]?.id || 'standard'),
+      deliveryMethod: String(orderPayload.deliveryMethod || deliveryMethods[0]?.id || ''),
+      paymentMethod: String(orderPayload.paymentMethod || ''),
       paymentAccountId: String(orderPayload.paymentAccountId || ''),
       receipt: orderPayload.paymentSlip ? { dataUrl: orderPayload.paymentSlip } : null
     }
@@ -1935,7 +1927,6 @@ export default function App() {
   return (
     <HtooCustomerApp
       user={user}
-      products={products}
       catalogStatus={catalogStatus}
       cart={cart}
       wishlist={htooWishlistItems}
@@ -1943,8 +1934,10 @@ export default function App() {
       storefrontCategories={storefrontCategories}
       storefrontBanners={storefrontBanners}
       storefrontNotifications={storefrontNotifications}
+      products={products}
       deliveryMethods={deliveryMethods}
       cartShippingWeightKg={cartShippingWeightKg}
+      addresses={addressBook}
       addressBook={addressBook}
       onAddAddress={addAddress}
       onUpdateAddress={updateAddress}

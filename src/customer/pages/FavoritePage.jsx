@@ -35,12 +35,8 @@ export default function FavoritePage({
           </div>
         ) : (
           <div style={{
-            background: '#ffffff',
-            borderRadius: '16px',
-            padding: '50px 20px',
-            textAlign: 'center',
-            border: '1px solid #e2e8f0',
-            marginTop: '20px'
+            padding: '60px 20px 20px',
+            textAlign: 'center'
           }}>
             <div style={{ fontSize: '42px', marginBottom: '12px', color: '#ff2e4d' }}>
               🤍
@@ -48,14 +44,14 @@ export default function FavoritePage({
             <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0e2042', marginBottom: '6px' }}>
               No Favorites Saved Yet
             </h3>
-            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '20px' }}>
-              Tap the heart icon on any product to save your favorite electronics here.
+            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '24px' }}>
+              Tap the heart icon on any product to save your favorites here.
             </p>
             <button
               type="button"
               className="htoo-btn-primary-action"
               onClick={onStartShopping}
-              style={{ maxWidth: '200px', margin: '0 auto' }}
+              style={{ maxWidth: '240px', margin: '0 auto' }}
             >
               Explore Products
             </button>
