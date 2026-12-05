@@ -310,10 +310,8 @@ export default function App() {
         console.error('[i18n] Could not save the customer language preference:', preferenceError)
       })
   }
-  const [guestMode, setGuestMode] = useState(() => {
-    try { return localStorage.getItem('hto_guest_mode') === 'true' } catch { return false }
-  })
-  const [route, setRoute] = useState({ page: 'main' })
+  const [guestMode, setGuestMode] = useState(false)
+  const [route, setRoute] = useState({ page: 'auth' })
   const [authMode, setAuthMode] = useState('signin')
   const [authFlow, setAuthFlow] = useState('login')
   const [authOtpPurpose, setAuthOtpPurpose] = useState('')
@@ -326,6 +324,7 @@ export default function App() {
   const [recoveryEmailChallengeId, setRecoveryEmailChallengeId] = useState('')
   const [recoveryEmailNotice, setRecoveryEmailNotice] = useState('')
   const [user, setUser] = useState(null)
+  const [customerSessionReady, setCustomerSessionReady] = useState(false)
   useEffect(() => {
     if (user?.languagePreference === 'my' || user?.languagePreference === 'en') {
       setLanguage(user.languagePreference)
@@ -506,16 +505,40 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    const restoreCustomer = async () => {
-      const response = await fetch('/api/customer/session')
-      const result = await readJsonResponse(response, 'Unable to restore the customer session.')
-      if (!response.ok) throw new Error(apiErrorMessage(result, 'Unable to restore the customer session.'))
-      if (active && result.customer) {
-        setUser(result.customer)
-        setRoute({ page: 'main' })
+    const validateCustomerSession = async () => {
+      try {
+        const response = await fetch('/api/customer/session', { credentials: 'same-origin' })
+        const result = await readJsonResponse(response, 'Unable to restore the customer session.')
+        if (!response.ok) throw new Error(apiErrorMessage(result, 'Unable to restore the customer session.'))
+        if (!active) return
+        if (result.customer) {
+          setUser(result.customer)
+          setGuestMode(false)
+          setRoute({ page: 'main' })
+        } else {
+          setUser(null)
+          setGuestMode(false)
+          setRoute({ page: 'auth' })
+          try { localStorage.removeItem('hto_guest_mode') } catch {}
+        }
+      } catch (restoreError) {
+        console.error('[auth] Session restoration failed.', restoreError)
+        if (active) {
+          setUser(null)
+          setGuestMode(false)
+          setRoute({ page: 'auth' })
+        }
+      } finally {
+        if (active) setCustomerSessionReady(true)
       }
     }
-    restoreCustomer().catch((restoreError) => console.error('[auth] Session restoration failed.', restoreError))
+    validateCustomerSession()
+    const revalidateCustomerSession = () => {
+      if (document.visibilityState === 'visible') validateCustomerSession()
+    }
+    const sessionRefreshInterval = window.setInterval(validateCustomerSession, 60_000)
+    window.addEventListener('focus', revalidateCustomerSession)
+    document.addEventListener('visibilitychange', revalidateCustomerSession)
     const telegramWebApp = window.Telegram?.WebApp
     telegramWebApp?.ready()
     telegramWebApp?.expand()
@@ -614,6 +637,9 @@ export default function App() {
     return () => {
       active = false
       window.clearInterval(catalogRefreshInterval)
+      window.clearInterval(sessionRefreshInterval)
+      window.removeEventListener('focus', revalidateCustomerSession)
+      document.removeEventListener('visibilitychange', revalidateCustomerSession)
       window.removeEventListener('focus', refreshCatalog)
     }
   }, [])
@@ -1251,9 +1277,8 @@ export default function App() {
   }
 
   function continueAsGuest() {
-    try { localStorage.setItem('hto_guest_mode', 'true') } catch {}
-    setGuestMode(true)
-    setRoute({ page: 'main' })
+    setGuestMode(false)
+    setRoute({ page: 'auth' })
   }
 
   function addToCart(product, quantity = 1) {
@@ -1639,13 +1664,14 @@ export default function App() {
     }
   }
 
-  function logout() {
-    fetch('/api/customer/logout', { method: 'POST' })
-      .then(async (response) => {
-        const result = await readJsonResponse(response, 'Unable to end the customer session.')
-        if (!response.ok) throw new Error(apiErrorMessage(result, 'Unable to end the customer session.'))
-      })
-      .catch((logoutError) => console.warn('[auth] Sign-out failed.', logoutError))
+  async function logout() {
+    try {
+      const response = await fetch('/api/customer/logout', { method: 'POST', credentials: 'same-origin' })
+      const result = await readJsonResponse(response, 'Unable to end the customer session.')
+      if (!response.ok) throw new Error(apiErrorMessage(result, 'Unable to end the customer session.'))
+    } catch (logoutError) {
+      console.warn('[auth] Sign-out failed.', logoutError)
+    }
     try { localStorage.removeItem('hto_guest_mode') } catch {}
     setCartSyncReadyFor('')
     setUser(null)
@@ -1950,6 +1976,7 @@ export default function App() {
       couponDiscount={couponDiscount}
       settings={settings}
       language={language}
+      authReady={customerSessionReady}
       onLanguageChange={changeCustomerLanguage}
       onPageChange={(page) => setRoute({ page: page === 'checkout' ? 'checkout' : 'main' })}
       onClearError={() => setError('')}

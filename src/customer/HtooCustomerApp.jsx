@@ -22,6 +22,7 @@ import { shouldShowCustomerBottomNav } from './navigationVisibility'
 
 export default function HtooCustomerApp({
   user,
+  authReady = false,
   products = [],
   catalogStatus = 'ready',
   cart = [],
@@ -76,7 +77,7 @@ export default function HtooCustomerApp({
   // Navigation State
   // Pages: 'home' | 'categories' | 'listing' | 'product' | 'cart' | 'checkout' | 'favorite' | 'orders' | 'order-details' | 'account' | 'auth'
   const [activeTab, setActiveTab] = useState('home')
-  const [currentPage, setCurrentPage] = useState('home')
+  const [currentPage, setCurrentPage] = useState('auth')
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [selectedCategory, setSelectedCategory] = useState('')
@@ -186,15 +187,19 @@ export default function HtooCustomerApp({
     : 0
 
   useEffect(() => {
+    if (!authReady) return
     if (user && currentPage === 'auth') {
-      setCurrentPage('account')
-      setActiveTab('account')
+      setCurrentPage('home')
+      setActiveTab('home')
+    } else if (!user && currentPage !== 'auth') {
+      setCurrentPage('auth')
     }
-  }, [user, currentPage])
+  }, [authReady, user, currentPage])
 
   // Determine which page content to render
   const renderContent = () => {
-    switch (currentPage) {
+    const page = user ? (currentPage === 'auth' ? 'home' : currentPage) : 'auth'
+    switch (page) {
       case 'home':
         return (
           <HomePage
@@ -381,15 +386,15 @@ export default function HtooCustomerApp({
             onSubmit={async (e) => {
               const res = await onAuthSubmit(e)
               if (res !== false) {
-                setCurrentPage('account')
-                setActiveTab('account')
+                setCurrentPage('home')
+                setActiveTab('home')
               }
             }}
             onOtpSubmit={async (e) => {
               const res = await onOtpSubmit(e)
               if (res !== false) {
-                setCurrentPage('account')
-                setActiveTab('account')
+                setCurrentPage('home')
+                setActiveTab('home')
               }
             }}
             onResetPassword={onResetPassword}
@@ -398,14 +403,6 @@ export default function HtooCustomerApp({
             authPhone={authPhone}
             setAuthPhone={setAuthPhone}
             onTelegramLogin={onTelegramLogin}
-            onContinueGuest={() => {
-              setCurrentPage('home')
-              setActiveTab('home')
-            }}
-            onBack={() => {
-              setCurrentPage('account')
-              setActiveTab('account')
-            }}
           />
         )
 
@@ -415,11 +412,18 @@ export default function HtooCustomerApp({
   }
 
   // Show header on home, or pages without dedicated subpage header
-  const showHeader = currentPage === 'home'
+  const visiblePage = user ? (currentPage === 'auth' ? 'home' : currentPage) : 'auth'
+  const showHeader = Boolean(user) && visiblePage === 'home'
 
   return (
     <TranslationProvider language={language} onChange={onLanguageChange}>
       <div className="htoo-app-container">
+      {!authReady ? (
+        <div className="htoo-page-content" role="status" aria-live="polite" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#64748b' }}>
+          Loading your secure session…
+        </div>
+      ) : (
+      <>
       {/* Toast Alert */}
       {toastMessage && (
         <div style={{
@@ -475,12 +479,14 @@ export default function HtooCustomerApp({
       />
 
       {/* Bottom Navigation Bar (matching reference image) */}
-      {shouldShowCustomerBottomNav(currentPage) && (
+      {user && shouldShowCustomerBottomNav(visiblePage) && (
         <HtooBottomNav
           activeTab={activeTab}
           onTabChange={handleTabChange}
           cartCount={cartTotalCount}
         />
+      )}
+      </>
       )}
       </div>
     </TranslationProvider>
