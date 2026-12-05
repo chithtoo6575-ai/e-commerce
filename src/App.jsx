@@ -578,6 +578,7 @@ export default function App() {
         }
       })
       loadCategories()
+      loadBanners()
       loadStorefrontSettings()
     }
     refreshCatalog()
@@ -596,7 +597,7 @@ export default function App() {
       if (!Array.isArray(result.promotions)) throw new Error('The promotions API returned invalid data.')
       if (active) setPromotions(result.promotions)
     }).catch((loadError) => console.error('[promotions] Unable to load promotions.', loadError))
-    const loadBanners = async () => {
+    async function loadBanners() {
       try {
         const response = await fetch('/api/banners')
         const result = await readJsonResponse(response)
@@ -610,7 +611,6 @@ export default function App() {
 
       if (active) setStorefrontBanners([])
     }
-    loadBanners()
     return () => {
       active = false
       window.clearInterval(catalogRefreshInterval)

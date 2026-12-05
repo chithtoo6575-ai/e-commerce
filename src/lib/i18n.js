@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createContext, createElement, useContext, useEffect, useState } from 'react'
 
 const LANGUAGE_KEY = 'hto_customer_language'
 
@@ -684,6 +684,84 @@ const translations = {
   }
 }
 
+// Coverage for the active HTOO storefront shell and its legacy customer pages.
+Object.assign(translations.my, {
+  'Bottom Navigation': 'အောက်ခြေ လမ်းညွှန်',
+  'Favorite': 'အကြိုက်ဆုံး',
+  'Search products': 'ကုန်ပစ္စည်းများ ရှာဖွေရန်',
+  'Notifications': 'အသိပေးချက်များ',
+  'Best Selling Products': 'အရောင်းရဆုံး ကုန်ပစ္စည်းများ',
+  'Featured Products': 'အထူးရွေးချယ်ထားသော ကုန်ပစ္စည်းများ',
+  'View All': 'အားလုံးကြည့်ရန်',
+  'Loading products...': 'ကုန်ပစ္စည်းများ ဖွင့်နေသည်...',
+  'Unable to load products right now.': 'လောလောဆယ် ကုန်ပစ္စည်းများကို ဖွင့်မရပါ။',
+  'No products available yet.': 'ကုန်ပစ္စည်း မရှိသေးပါ။',
+  'Add to favorite': 'အကြိုက်ဆုံးထဲ ထည့်ရန်',
+  'Remove from favorite': 'အကြိုက်ဆုံးမှ ဖယ်ရန်',
+  'Add to Cart': 'ဈေးခြင်းထဲ ထည့်ရန်',
+  'Categories': 'အမျိုးအစားများ',
+  'All Categories': 'အမျိုးအစားအားလုံး',
+  'Go Back': 'နောက်သို့ ပြန်ရန်',
+  'Product Details': 'ကုန်ပစ္စည်း အသေးစိတ်',
+  'Product not found': 'ကုန်ပစ္စည်း မတွေ့ပါ။',
+  'Shopping Cart': 'ဈေးခြင်း',
+  'Your cart is empty': 'ဈေးခြင်းထဲတွင် ကုန်ပစ္စည်း မရှိပါ။',
+  'Start Shopping': 'ဈေးဝယ်ရန် စတင်ပါ',
+  'Select all': 'အားလုံး ရွေးရန်',
+  'Remove item': 'ပစ္စည်း ဖယ်ရန်',
+  'Proceed to Checkout': 'ငွေချေမှုသို့ ဆက်သွားရန်',
+  'Checkout': 'ငွေချေမှု',
+  'Payment Method': 'ငွေပေးချေမှု နည်းလမ်း',
+  'Place Order': 'အော်ဒါတင်ရန်',
+  'Order Placed Successfully': 'အော်ဒါတင်ခြင်း အောင်မြင်ပါသည်',
+  'Track Order': 'အော်ဒါခြေရာခံရန်',
+  'My Account': 'ကျွန်ုပ်၏ အကောင့်',
+  'Sign In / Register': 'အကောင့်ဝင်ရန် / အကောင့်ဖွင့်ရန်',
+  'Sign Out': 'အကောင့်မှ ထွက်ရန်',
+  'Welcome to HTOO E-Commerce': 'HTOO E-Commerce မှ ကြိုဆိုပါသည်',
+  'Customer Support': 'ဖောက်သည်အကူအညီ',
+  'Help & Support': 'အကူအညီနှင့် ပံ့ပိုးမှု',
+  'Language': 'ဘာသာစကား',
+  'My Orders': 'ကျွန်ုပ်၏ အော်ဒါများ',
+  'Saved Favorites': 'သိမ်းထားသော အကြိုက်ဆုံးများ',
+  'Addresses': 'လိပ်စာများ',
+  'Order': 'အော်ဒါ',
+  'Total Orders': 'အော်ဒါ စုစုပေါင်း',
+  'Delivery Address': 'ပို့ဆောင်ရမည့် လိပ်စာ',
+  'DEFAULT': 'မူရင်း',
+  'Edit': 'ပြင်ရန်',
+  'Delete': 'ဖျက်ရန်',
+  'Open Google Maps': 'Google Maps ဖွင့်ရန်',
+  'Set as default': 'မူရင်းအဖြစ် သတ်မှတ်ရန်',
+  'No saved addresses': 'သိမ်းထားသော လိပ်စာ မရှိပါ။',
+  'Add a shipping address for faster checkout.': 'ငွေချေမှု ပိုမြန်ရန် ပို့ဆောင်ရေးလိပ်စာ ထည့်ပါ။',
+  'Save Changes': 'ပြောင်းလဲမှုများ သိမ်းရန်',
+  'Save Address': 'လိပ်စာ သိမ်းရန်',
+  'Full Name': 'အမည်အပြည့်အစုံ',
+  'Phone Number': 'ဖုန်းနံပါတ်',
+  'Back': 'နောက်သို့',
+  'Continue as Guest': 'ဧည့်သည်အဖြစ် ဆက်လုပ်ရန်',
+  'Sign In': 'အကောင့်ဝင်ရန်',
+  'Register': 'အကောင့်ဖွင့်ရန်',
+  'Password': 'စကားဝှက်',
+  'Forgot?': 'မေ့နေပါသလား။',
+  'Create Account': 'အကောင့်ဖန်တီးရန်',
+  'Please wait…': 'ခဏစောင့်ပါ…',
+  'Continue with Telegram': 'Telegram ဖြင့် ဆက်လုပ်ရန်',
+  'Official Consumer Electronics Store': 'တရားဝင် လူသုံးအီလက်ထရွန်နစ်ပစ္စည်းဆိုင်',
+  'No payment slip needed. Pay the delivery person when your order arrives.': 'ငွေပေးချေဖြတ်ပိုင်း မလိုပါ။ အော်ဒါရောက်ရှိသောအခါ ပို့ဆောင်သူကို ငွေပေးချေပါ။',
+  'Direct transfer': 'တိုက်ရိုက် ငွေလွှဲခြင်း',
+  'Go to Checkout': 'ငွေချေမှုသို့ သွားရန်',
+  'My orders': 'ကျွန်ုပ်၏ အော်ဒါများ',
+  'Not available': 'မရရှိနိုင်ပါ',
+  'Order date': 'အော်ဒါရက်စွဲ',
+  'Shipping status': 'ပို့ဆောင်မှု အခြေအနေ',
+  'Delivery company': 'ပို့ဆောင်ရေး ကုမ္ပဏီ',
+  'City / Region': 'မြို့ / တိုင်းဒေသကြီး',
+  'ACCOUNT RECOVERY': 'အကောင့် ပြန်လည်ရယူခြင်း',
+  'PASSWORD RESET': 'စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း'
+})
+
 export function readLanguage() {
   try {
     return localStorage.getItem(LANGUAGE_KEY) === 'my' ? 'my' : 'en'
@@ -712,4 +790,62 @@ export function useLanguage() {
 
 export function t(text, language) {
   return translations[language]?.[text] || text
+}
+
+// The storefront contains legacy screens that were authored before the shared
+// translator existed. Keep those screens covered while they are migrated by
+// translating visible text and common accessibility attributes from the same
+// dictionary. Original values are retained so switching back to English is
+// lossless and React updates are handled by the observer.
+const TranslationContext = createContext({ language: 'en', t: (value) => value })
+const originalTextNodes = new WeakMap()
+const originalAttributeValues = new WeakMap()
+
+export function TranslationProvider({ language = 'en', onChange, children }) {
+  const value = { language, t: (value) => t(value, language), setLanguage: onChange }
+  return createElement(TranslationContext.Provider, { value }, children)
+}
+
+export function useTranslation() {
+  return useContext(TranslationContext)
+}
+
+export function translateDom(root, language) {
+  if (!root || typeof document === 'undefined') return () => {}
+  let applying = false
+
+  const translate = (value) => t(value, language)
+  const scan = () => {
+    if (applying) return
+    applying = true
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    let node
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue.trim()) continue
+      const original = originalTextNodes.get(node) ?? node.nodeValue
+      originalTextNodes.set(node, original)
+      const leading = node.nodeValue.match(/^\s*/)?.[0] || ''
+      const trailing = node.nodeValue.match(/\s*$/)?.[0] || ''
+      const nextValue = `${leading}${translate(original.trim())}${trailing}`
+      // MutationObserver also watches characterData. Avoid writing the same
+      // value back, otherwise every scan schedules another scan forever and
+      // blocks the browser main thread (which makes all clicks appear dead).
+      if (node.nodeValue !== nextValue) node.nodeValue = nextValue
+    }
+    root.querySelectorAll?.('input, textarea, [aria-label], [title]').forEach((element) => {
+      for (const attribute of ['placeholder', 'aria-label', 'title']) {
+        if (!element.hasAttribute(attribute)) continue
+        let values = originalAttributeValues.get(element)
+        if (!values) { values = {}; originalAttributeValues.set(element, values) }
+        values[attribute] ??= element.getAttribute(attribute)
+        const nextValue = translate(values[attribute])
+        if (element.getAttribute(attribute) !== nextValue) element.setAttribute(attribute, nextValue)
+      }
+    })
+    applying = false
+  }
+  scan()
+  const observer = new MutationObserver(scan)
+  observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title'] })
+  return () => observer.disconnect()
 }

@@ -221,6 +221,7 @@ function CategoryModal({ category, onClose, onSave }) {
   const [formData, setFormData] = useState({
     id: category.id || '',
     name: category.name || '',
+    nameMy: category.nameMy || '',
     storefrontCategory: category.storefrontCategory || 'Men',
     icon: category.icon || '◇',
     image: category.image || '',
@@ -307,6 +308,16 @@ function CategoryModal({ category, onClose, onSave }) {
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             />
             {error && <span className="form-error">{adminT(error)}</span>}
+          </div>
+
+          <div className="form-group">
+            <label>{adminT("Myanmar Category Name")}</label>
+            <input
+              type="text"
+              placeholder={adminT("Optional Myanmar Unicode name")}
+              value={formData.nameMy}
+              onChange={(e) => setFormData({ ...formData, nameMy: e.target.value })}
+            />
           </div>
 
           <div className="form-grid-2">

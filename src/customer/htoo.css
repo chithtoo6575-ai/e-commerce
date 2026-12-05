@@ -181,6 +181,21 @@ body.storefront-app {
   border: 2px solid transparent;
 }
 
+.htoo-admin-banner-image,
+.htoo-admin-banner-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.htoo-admin-banner-image { object-fit: cover; }
+.htoo-admin-banner-scrim { background: linear-gradient(90deg, rgba(2, 35, 110, .82), rgba(2, 72, 180, .28)); }
+.htoo-admin-banner-card .htoo-banner-inner,
+.htoo-admin-banner-card .htoo-banner-dots { position: relative; z-index: 2; }
+.htoo-category-image { width: 42px; height: 42px; object-fit: cover; border-radius: 50%; }
+.htoo-category-icon-text { font-size: 30px; line-height: 1; }
+
 .htoo-banner-accent-curve {
   position: absolute;
   top: 0;
@@ -1015,4 +1030,31 @@ body.storefront-app {
   width: 100%;
   height: 2.5px;
   background: var(--htoo-primary);
+}
+.htoo-language-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.14);
+}
+
+.htoo-language-flag {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 3px 4px;
+  line-height: 1;
+  font-size: 18px;
+  cursor: pointer;
+  opacity: .68;
+}
+
+.htoo-language-flag.active,
+.htoo-language-flag:hover,
+.htoo-language-flag:focus-visible {
+  opacity: 1;
+  background: rgba(255,255,255,0.22);
 }

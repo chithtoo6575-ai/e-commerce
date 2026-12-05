@@ -10,6 +10,8 @@ export default function HomePage({
   onAddToCart,
   onSelectCategory,
   onViewAllProducts,
+  categories = [],
+  banners = [],
   favorites = [],
   onToggleFavorite
 }) {
@@ -23,10 +25,11 @@ export default function HomePage({
   return (
     <div className="htoo-page-content">
       {/* 1. Electronics Promotion Banner matching reference image */}
-      <HtooBanner onBannerClick={onViewAllProducts} />
+      <HtooBanner banners={banners} onBannerClick={onViewAllProducts} />
 
       {/* 2. Product Categories (10 circular items) */}
       <HtooCategoryGrid
+        categories={categories}
         onSelectCategory={onSelectCategory}
         onMoreClick={onViewAllProducts}
       />

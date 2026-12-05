@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { formatMMK } from '../htooIcons'
 import HtooProductCard from '../HtooProductCard'
 import { getProductStock, getProductVariants } from '../../lib/productVariants'
+import { useTranslation } from '../../lib/i18n'
 
 export default function ProductDetailsPage({
   product,
@@ -13,6 +14,7 @@ export default function ProductDetailsPage({
   relatedProducts = [],
   onSelectProduct
 }) {
+  const { language, t } = useTranslation()
   const { sizes, colors } = product ? getProductVariants(product) : { sizes: [], colors: [] }
   const [quantity, setQuantity] = useState(1)
   const [selectedImage, setSelectedImage] = useState(product?.image || '')
@@ -155,8 +157,8 @@ export default function ProductDetailsPage({
         </div>
 
         {/* Product Title */}
-        <h2 className="htoo-detail-title">{product.name}</h2>
-        {product.nameMy && (
+        <h2 className="htoo-detail-title">{language === 'my' ? product.nameMy || product.name : product.name}</h2>
+        {language !== 'my' && product.nameMy && (
           <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '10px' }}>
             {product.nameMy}
           </div>
@@ -333,8 +335,8 @@ export default function ProductDetailsPage({
           <div style={{ padding: '16px 0', fontSize: '13.5px', color: '#334155', lineHeight: '1.6' }}>
             {activeTab === 'description' && (
               <div>
-                <p style={{ marginBottom: '10px' }}>{product.description || 'Premium quality electronic appliance with official warranty.'}</p>
-                {product.descriptionMy && (
+                <p style={{ marginBottom: '10px' }}>{language === 'my' ? product.descriptionMy || product.description || t('Product Details') : product.description || 'Premium quality electronic appliance with official warranty.'}</p>
+                {language !== 'my' && product.descriptionMy && (
                   <p style={{ color: '#64748b' }}>{product.descriptionMy}</p>
                 )}
               </div>

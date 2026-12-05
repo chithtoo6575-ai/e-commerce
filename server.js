@@ -1190,10 +1190,26 @@ function cleanProduct(input, existing = {}) {
   product.brand = String(product.brand || 'HTOO').trim()
 
   product.price = Number(product.price)
-  product.salePrice = Number(product.salePrice || 0)
-  product.discountPrice = product.salePrice > 0
-    ? product.salePrice
-    : (product.discountPrice === '' || product.discountPrice == null ? null : Number(product.discountPrice))
+  // discountAmount is the admin-facing value. Store the derived final price
+  // in discountPrice for the existing storefront/cart/order contract.
+  if (Object.hasOwn(input, 'discountAmount')) {
+    const discountAmount = Number(input.discountAmount)
+    if (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > product.price) {
+      invalidAdminInput('Discount amount must be a valid non-negative amount that does not exceed the original price.')
+    }
+    product.discountAmount = discountAmount
+    product.discountPrice = product.price - discountAmount
+    // Keep salePrice as the legacy display-only field: zero means no sale.
+    product.salePrice = discountAmount > 0 ? product.discountPrice : 0
+  } else {
+    product.salePrice = Number(product.salePrice || 0)
+    product.discountPrice = product.salePrice > 0
+      ? product.salePrice
+      : (product.discountPrice === '' || product.discountPrice == null ? null : Number(product.discountPrice))
+    product.discountAmount = product.discountPrice == null
+      ? 0
+      : Math.max(0, product.price - Number(product.discountPrice))
+  }
   product.costPrice = Number(product.costPrice || 0)
   product.weightKg = Number(product.weightKg ?? 0)
   if (!Number.isFinite(product.weightKg) || product.weightKg < 0 || product.weightKg > 100_000) invalidAdminInput('Product shipping weight must be a non-negative number of kilograms.')
@@ -1279,6 +1295,7 @@ function cleanProduct(input, existing = {}) {
 function cleanCategory(input, existing = {}) {
   const category = { ...existing, ...input, id: existing.id || crypto.randomUUID() }
   category.name = String(category.name || '').trim()
+  category.nameMy = String(category.nameMy || '').trim().slice(0, 120)
   category.storefrontCategory = String(category.storefrontCategory || '')
   category.icon = String(category.icon || '').trim().slice(0, 8)
   category.sortOrder = Number(category.sortOrder ?? 0)

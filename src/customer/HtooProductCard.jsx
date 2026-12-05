@@ -1,5 +1,6 @@
 import React from 'react'
 import { formatMMK } from './htooIcons'
+import { useTranslation } from '../lib/i18n'
 
 export default function HtooProductCard({
   product,
@@ -8,6 +9,7 @@ export default function HtooProductCard({
   isFavorite = false,
   onToggleFavorite
 }) {
+  const { language, t } = useTranslation()
   if (!product) return null
 
   const discountText = product.discount || (product.oldPrice && product.oldPrice > product.price
@@ -57,7 +59,7 @@ export default function HtooProductCard({
             zIndex: 3,
             color: isFavorite ? '#ff2e4d' : '#94a3b8'
           }}
-          aria-label="Add to favorite"
+          aria-label={t(isFavorite ? 'Remove from favorite' : 'Add to favorite')}
         >
           <svg viewBox="0 0 24 24" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" style={{ width: '15px', height: '15px' }}>
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
@@ -102,7 +104,7 @@ export default function HtooProductCard({
 
       {/* Title */}
       <h3 className="htoo-product-title" title={product.name}>
-        {product.name}
+        {language === 'my' ? product.nameMy || product.name : product.name}
       </h3>
 
       {/* Price */}
@@ -129,7 +131,7 @@ export default function HtooProductCard({
           <circle cx="20" cy="21" r="1"></circle>
           <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
         </svg>
-        <span>Add to Cart</span>
+        <span>{t('Add to Cart')}</span>
       </button>
     </div>
   )

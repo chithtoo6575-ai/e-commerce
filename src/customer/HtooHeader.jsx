@@ -1,5 +1,6 @@
 import React from 'react'
 import { HtooLogo } from './htooIcons'
+import { useTranslation } from '../lib/i18n'
 
 export default function HtooHeader({
   searchQuery,
@@ -9,8 +10,12 @@ export default function HtooHeader({
   notificationCount = 2,
   onOpenCart,
   onOpenNotifications,
-  onLogoClick
+  onLogoClick,
+  language = 'en',
+  onLanguageChange,
+  showLanguageSelector = false
 }) {
+  const { t } = useTranslation()
   const handleSubmit = (e) => {
     e.preventDefault()
     if (onSearch) onSearch(searchQuery)
@@ -25,7 +30,7 @@ export default function HtooHeader({
           type="button"
           onClick={onLogoClick}
           style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-          aria-label="HTOO Home"
+          aria-label={t('HTOO Home')}
         >
           <HtooLogo size={36} />
         </button>
@@ -47,12 +52,16 @@ export default function HtooHeader({
 
         {/* Actions: Notification & Cart */}
         <div className="htoo-header-actions">
+          {showLanguageSelector && <div className="htoo-language-flags" role="group" aria-label={t('Language')}>
+            <button type="button" className={`htoo-language-flag ${language === 'my' ? 'active' : ''}`} onClick={() => onLanguageChange?.('my')} aria-label="မြန်မာ" aria-pressed={language === 'my'}>🇲🇲</button>
+            <button type="button" className={`htoo-language-flag ${language === 'en' ? 'active' : ''}`} onClick={() => onLanguageChange?.('en')} aria-label="English" aria-pressed={language === 'en'}>🇬🇧</button>
+          </div>}
           {/* Notification Icon */}
           <button
             type="button"
             className="htoo-icon-btn"
             onClick={onOpenNotifications}
-            aria-label="Notifications"
+            aria-label={t('Notifications')}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -68,7 +77,7 @@ export default function HtooHeader({
             type="button"
             className="htoo-icon-btn"
             onClick={onOpenCart}
-            aria-label="Shopping Cart"
+            aria-label={t('Shopping Cart')}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="9" cy="21" r="1"></circle>

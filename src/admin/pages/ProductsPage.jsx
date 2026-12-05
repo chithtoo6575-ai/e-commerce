@@ -150,6 +150,7 @@ export default function ProductsPage({
             subCategory: '',
             brand: 'HTOO Ateliers',
             price: 25000,
+            discountAmount: 0,
             salePrice: 0,
             costPrice: 15000,
             weightKg: 0,
@@ -505,6 +506,14 @@ function ProductFormModal({ product, categories, subCategories, canManageCost, c
     subCategory: product.subCategory || '',
     brand: product.brand || 'HTOO',
     price: product.price ?? 25000,
+    // The admin UI accepts a discount amount, while the storefront consumes
+    // the calculated final price. Support older records that only stored the
+    // final discountPrice by deriving the amount when the form opens.
+    discountAmount: product.discountAmount ?? (
+      Number(product.discountPrice) > 0
+        ? Math.max(0, Number(product.price ?? 0) - Number(product.discountPrice))
+        : 0
+    ),
     salePrice: product.salePrice ?? (product.discountPrice ?? 0),
     costPrice: product.costPrice ?? 15000,
     weightKg: product.weightKg ?? 0,
@@ -610,6 +619,10 @@ function ProductFormModal({ product, categories, subCategories, canManageCost, c
     if (!formData.nameEn.trim()) errs.nameEn = 'Product title is required'
     if (!formData.sku.trim()) errs.sku = 'SKU is required'
     if (Number(formData.price) <= 0) errs.price = 'Price must be greater than 0'
+    const originalPrice = Number(formData.price)
+    const discountAmount = Number(formData.discountAmount)
+    if (!Number.isFinite(discountAmount) || discountAmount < 0) errs.discountAmount = 'Discount amount must be zero or greater'
+    else if (discountAmount > originalPrice) errs.discountAmount = 'Discount amount cannot exceed the original price'
     if (!Number.isFinite(Number(formData.weightKg)) || Number(formData.weightKg) < 0) errs.weightKg = 'Product shipping weight must be zero or more'
     if (Number(formData.stock) < 0) errs.stock = 'Stock cannot be negative'
     const variantStock = {}
@@ -661,6 +674,7 @@ function ProductFormModal({ product, categories, subCategories, canManageCost, c
     }
 
     const finalImageUrl = finalImages[0] || ''
+    const finalPrice = originalPrice - discountAmount
     const payload = {
       ...formData,
       availableVariants: {
@@ -673,8 +687,12 @@ function ProductFormModal({ product, categories, subCategories, canManageCost, c
       image: finalImageUrl,
       images: finalImages,
       name: formData.nameEn,
-      price: Number(formData.price),
-      salePrice: Number(formData.salePrice || 0),
+      price: originalPrice,
+      discountAmount,
+      // Keep the legacy fields in sync for existing API consumers and stored
+      // products. The server treats discountAmount as authoritative.
+      salePrice: discountAmount > 0 ? finalPrice : 0,
+      discountPrice: finalPrice,
       costPrice: Number(formData.costPrice || 0),
       weightKg: Number(formData.weightKg || 0),
       stock: formData.trackVariantStock ? Object.values(variantStock).reduce((sum, quantity) => sum + quantity, 0) : Number(formData.stock),
@@ -784,13 +802,16 @@ function ProductFormModal({ product, categories, subCategories, canManageCost, c
             </div>
 
             <div className="form-group">
-              <label>{adminT("Sale Price (Optional Ks)")}</label>
+              <label>{adminT("Discount Amount (MMK)")}</label>
               <input
                 type="number"
                 min="0"
-                value={formData.salePrice}
-                onChange={(e) => setFormData({ ...formData, salePrice: e.target.value })}
+                step="1"
+                value={formData.discountAmount}
+                onChange={(e) => setFormData({ ...formData, discountAmount: e.target.value })}
               />
+              {errors.discountAmount && <span className="form-error">{adminT(errors.discountAmount)}</span>}
+              <span className="text-muted text-xs">{adminT('Final selling price')}: {formatMoney(Math.max(0, Number(formData.price || 0) - Number(formData.discountAmount || 0)))}</span>
             </div>
 
             {canManageCost && <div className="form-group">

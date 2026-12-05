@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from '../../lib/i18n'
 
 export default function ProfilePage({
   customer,
@@ -14,6 +15,7 @@ export default function ProfilePage({
   onChangeLanguage,
   onContactSupport
 }) {
+  const { t } = useTranslation()
   const [showAddressModal, setShowAddressModal] = useState(false)
 
   if (!customer) {
@@ -194,14 +196,15 @@ export default function ProfilePage({
             <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#0e2042' }}>📞 Help & Support</span>
             <span style={{ color: '#94a3b8' }}>›</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onChangeLanguage && onChangeLanguage(language === 'my' ? 'en' : 'my')}
+          <div
             style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}
           >
             <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#0e2042' }}>🌐 Language</span>
-            <span style={{ fontSize: '12px', fontWeight: '700', color: '#1565f6' }}>{language === 'my' ? 'Myanmar' : 'English'}</span>
-          </button>
+            <span style={{ display: 'inline-flex', gap: '4px' }} role="group" aria-label={t('Language')}>
+              <button type="button" onClick={() => onChangeLanguage?.('my')} aria-label="မြန်မာ" aria-pressed={language === 'my'} style={{ border: 0, background: language === 'my' ? '#eaf3ff' : 'transparent', borderRadius: '8px', padding: '4px', fontSize: '18px', cursor: 'pointer', opacity: language === 'my' ? 1 : .55 }}>🇲🇲</button>
+              <button type="button" onClick={() => onChangeLanguage?.('en')} aria-label="English" aria-pressed={language === 'en'} style={{ border: 0, background: language === 'en' ? '#eaf3ff' : 'transparent', borderRadius: '8px', padding: '4px', fontSize: '18px', cursor: 'pointer', opacity: language === 'en' ? 1 : .55 }}>🇬🇧</button>
+            </span>
+          </div>
         </div>
 
         {/* Logout Button */}

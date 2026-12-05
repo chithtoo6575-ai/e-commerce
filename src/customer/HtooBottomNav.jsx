@@ -1,10 +1,12 @@
 import React from 'react'
+import { useTranslation } from '../lib/i18n'
 
 export default function HtooBottomNav({ activeTab = 'home', onTabChange, cartCount = 0 }) {
+  const { t } = useTranslation()
   const tabs = [
     {
       id: 'home',
-      label: 'Home',
+      label: t('Home'),
       icon: (active) => (
         <svg viewBox="0 0 24 24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
@@ -14,7 +16,7 @@ export default function HtooBottomNav({ activeTab = 'home', onTabChange, cartCou
     },
     {
       id: 'categories',
-      label: 'Categories',
+      label: t('Categories'),
       icon: (active) => (
         <svg viewBox="0 0 24 24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="3" width="7" height="7" rx="1"></rect>
@@ -26,7 +28,7 @@ export default function HtooBottomNav({ activeTab = 'home', onTabChange, cartCou
     },
     {
       id: 'cart',
-      label: 'Cart',
+      label: t('Cart'),
       badge: cartCount,
       icon: (active) => (
         <svg viewBox="0 0 24 24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -38,7 +40,7 @@ export default function HtooBottomNav({ activeTab = 'home', onTabChange, cartCou
     },
     {
       id: 'favorite',
-      label: 'Favorite',
+      label: t('Favorite'),
       icon: (active) => (
         <svg viewBox="0 0 24 24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
@@ -47,7 +49,7 @@ export default function HtooBottomNav({ activeTab = 'home', onTabChange, cartCou
     },
     {
       id: 'account',
-      label: 'Account',
+      label: t('Account'),
       icon: (active) => (
         <svg viewBox="0 0 24 24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -58,7 +60,7 @@ export default function HtooBottomNav({ activeTab = 'home', onTabChange, cartCou
   ]
 
   return (
-    <nav className="htoo-bottom-nav" aria-label="Bottom Navigation">
+    <nav className="htoo-bottom-nav" aria-label={t('Bottom Navigation')}>
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id
         return (

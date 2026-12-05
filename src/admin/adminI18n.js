@@ -719,6 +719,10 @@ const MYANMAR = {
   'Quantity': 'အရေအတွက်',
   'Line total': 'လိုင်းစုစုပေါင်း',
   'Discount': 'လျှော့ဈေး',
+  'Discount Amount (MMK)': 'လျှော့ဈေးပမာဏ (ကျပ်)',
+  'Final selling price': 'နောက်ဆုံးရောင်းဈေး',
+  'Discount amount must be zero or greater': 'လျှော့ဈေးပမာဏသည် သုည သို့မဟုတ် ထို့ထက်ကြီးရမည်။',
+  'Discount amount cannot exceed the original price': 'လျှော့ဈေးပမာဏသည် မူရင်းဈေးထက် မကျော်ရပါ။',
   'Fulfillment Rate:': 'အော်ဒါဆောင်ရွက်မှုနှုန်း:',
   'Fulfillment State:': 'အော်ဒါဆောင်ရွက်မှုအခြေအနေ:',
   'Current pipeline fulfillment status': 'လက်ရှိအော်ဒါဆောင်ရွက်မှုအခြေအနေ',
@@ -1077,14 +1081,27 @@ export function adminT(value, language = getAdminLanguage()) {
 
 export function AdminLanguageSelector({ language, onChange, className = '' }) {
   return React.createElement(
-    'select',
+    'div',
     {
       className: `admin-language-selector ${className}`.trim(),
-      value: language,
       'aria-label': adminT('Admin language'),
-      onChange: (event) => onChange?.(event.target.value)
+      role: 'group'
     },
-    React.createElement('option', { value: 'my' }, ADMIN_LANGUAGES.my),
-    React.createElement('option', { value: 'en' }, ADMIN_LANGUAGES.en)
+    React.createElement('button', {
+      type: 'button',
+      className: `admin-language-flag ${language === 'my' ? 'active' : ''}`,
+      onClick: () => onChange?.('my'),
+      'aria-label': 'မြန်မာ',
+      'aria-pressed': language === 'my',
+      title: 'မြန်မာ'
+    }, '🇲🇲'),
+    React.createElement('button', {
+      type: 'button',
+      className: `admin-language-flag ${language === 'en' ? 'active' : ''}`,
+      onClick: () => onChange?.('en'),
+      'aria-label': 'English',
+      'aria-pressed': language === 'en',
+      title: 'English'
+    }, '🇬🇧')
   )
 }

@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { CATEGORY_DATA } from '../htooIcons'
+import { useTranslation } from '../../lib/i18n'
 
 export default function CategoriesPage({
   categories = [],
   onSelectCategory,
   onBack
 }) {
+  const { language, t } = useTranslation()
   const [activeCategory, setActiveCategory] = useState(null)
 
   // Merge predefined electronic categories with backend categories
@@ -26,12 +28,12 @@ export default function CategoriesPage({
     <div className="htoo-page-content" style={{ background: '#f8fafc', minHeight: '100vh' }}>
       {/* Header */}
       <div className="htoo-subpage-header">
-        <button type="button" className="htoo-back-btn" onClick={onBack} aria-label="Go Back">
+        <button type="button" className="htoo-back-btn" onClick={onBack} aria-label={t('Go Back')}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
         </button>
-        <h1 className="htoo-subpage-title">All Categories</h1>
+        <h1 className="htoo-subpage-title">{t('All Categories')}</h1>
         <div style={{ width: '32px' }} />
       </div>
 
@@ -87,9 +89,9 @@ export default function CategoriesPage({
                 )}
               </div>
               <h3 style={{ fontSize: '13.5px', fontWeight: '800', color: '#0e2042', margin: '0 0 4px 0' }}>
-                {cat.name}
+                {language === 'my' ? cat.nameMy || cat.name : cat.name}
               </h3>
-              {cat.nameMy && (
+              {language !== 'my' && cat.nameMy && (
                 <span style={{ fontSize: '11px', color: '#64748b' }}>
                   {cat.nameMy}
                 </span>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import './htoo.css'
+import { TranslationProvider, translateDom } from '../lib/i18n'
 import HtooHeader from './HtooHeader'
 import HtooBottomNav from './HtooBottomNav'
 import HtooNotificationsModal from './HtooNotificationsModal'
@@ -17,6 +18,7 @@ import OrderDetailsPage from './pages/OrderDetailsPage'
 import ProfilePage from './pages/ProfilePage'
 import AddressesPage from './pages/AddressesPage'
 import AuthPage from './pages/AuthPage'
+import { shouldShowCustomerBottomNav } from './navigationVisibility'
 
 export default function HtooCustomerApp({
   user,
@@ -26,6 +28,7 @@ export default function HtooCustomerApp({
   wishlist = [],
   orders = [],
   storefrontCategories = [],
+  storefrontBanners = [],
   paymentMethods = [],
   deliveryMethods = [],
   cartShippingWeightKg = 0,
@@ -69,6 +72,7 @@ export default function HtooCustomerApp({
   // Support
   onContactSupport
 }) {
+  useEffect(() => translateDom(document.querySelector('.htoo-app-container'), language), [language])
   // Navigation State
   // Pages: 'home' | 'categories' | 'listing' | 'product' | 'cart' | 'checkout' | 'favorite' | 'orders' | 'order-details' | 'account' | 'auth'
   const [activeTab, setActiveTab] = useState('home')
@@ -199,6 +203,8 @@ export default function HtooCustomerApp({
             onAddToCart={handleAddToCart}
             onSelectCategory={handleSelectCategory}
             onViewAllProducts={handleViewAllProducts}
+            categories={storefrontCategories}
+            banners={storefrontBanners}
             favorites={wishlist}
             onToggleFavorite={handleToggleFavorite}
           />
@@ -319,7 +325,9 @@ export default function HtooCustomerApp({
         return (
           <OrderDetailsPage
             order={selectedOrder}
-            onBack={() => setCurrentPage('orders')}
+            onBack={() => {
+              setCurrentPage('orders')
+            }}
             onContactSupport={onContactSupport}
           />
         )
@@ -410,7 +418,8 @@ export default function HtooCustomerApp({
   const showHeader = currentPage === 'home'
 
   return (
-    <div className="htoo-app-container">
+    <TranslationProvider language={language} onChange={onLanguageChange}>
+      <div className="htoo-app-container">
       {/* Toast Alert */}
       {toastMessage && (
         <div style={{
@@ -451,6 +460,8 @@ export default function HtooCustomerApp({
             setCurrentPage('home')
             setActiveTab('home')
           }}
+          language={language}
+          onLanguageChange={onLanguageChange}
         />
       )}
 
@@ -464,11 +475,14 @@ export default function HtooCustomerApp({
       />
 
       {/* Bottom Navigation Bar (matching reference image) */}
-      <HtooBottomNav
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        cartCount={cartTotalCount}
-      />
-    </div>
+      {shouldShowCustomerBottomNav(currentPage) && (
+        <HtooBottomNav
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          cartCount={cartTotalCount}
+        />
+      )}
+      </div>
+    </TranslationProvider>
   )
 }

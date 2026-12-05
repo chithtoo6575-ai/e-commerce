@@ -1,5 +1,6 @@
 import React from 'react'
 import { formatMMK } from '../htooIcons'
+import { useTranslation } from '../../lib/i18n'
 
 export default function CartPage({
   cart = [],
@@ -10,6 +11,7 @@ export default function CartPage({
   onProceedToCheckout,
   onStartShopping
 }) {
+  const { language, t } = useTranslation()
   const safeCart = Array.isArray(cart) ? cart : []
   const allSelected = safeCart.length > 0 && safeCart.every((item) => item.selected !== false)
   const selectedItems = safeCart.filter((item) => item.selected !== false)
@@ -70,7 +72,7 @@ export default function CartPage({
               onChange={(e) => onSelectAll && onSelectAll(e.target.checked)}
               style={{ width: '16px', height: '16px', accentColor: '#1565f6' }}
             />
-            <span>Select All ({safeCart.length})</span>
+            <span>{t('Select all')} ({safeCart.length})</span>
           </label>
           <span style={{ fontSize: '12px', color: '#64748b' }}>
             {selectedItems.length} items selected
@@ -100,7 +102,7 @@ export default function CartPage({
               <div className="htoo-cart-info">
                 <div>
                   <h4 style={{ fontSize: '13px', fontWeight: '700', color: '#0e2042', margin: '0 0 4px 0', lineHeight: '1.3' }}>
-                    {item.name}
+                    {language === 'my' ? item.nameMy || item.name : item.name}
                   </h4>
                   {(item.variants?.size || item.variants?.color) && (
                     <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '4px' }}>
@@ -139,7 +141,7 @@ export default function CartPage({
                     type="button"
                     onClick={() => onRemoveItem && onRemoveItem(item)}
                     style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
-                    aria-label="Remove item"
+                    aria-label={t('Remove item')}
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: '16px', height: '16px' }}>
                       <polyline points="3 6 5 6 21 6"></polyline>
