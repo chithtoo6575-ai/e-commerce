@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import HtooProductCard from '../HtooProductCard'
-import { CATEGORY_DATA } from '../htooIcons'
 
 export default function ProductListingPage({
   products = [],
@@ -78,12 +77,6 @@ export default function ProductListingPage({
       if (name && !seen.has(name.toLowerCase())) {
         seen.add(name.toLowerCase())
         chips.push({ id: name, label: name })
-      }
-    }
-    for (const c of CATEGORY_DATA.filter((item) => item.id !== 'more')) {
-      if (!seen.has(c.name.toLowerCase())) {
-        seen.add(c.name.toLowerCase())
-        chips.push({ id: c.name, label: c.name })
       }
     }
     return chips

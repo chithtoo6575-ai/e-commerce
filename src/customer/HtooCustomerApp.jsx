@@ -231,6 +231,7 @@ export default function HtooCustomerApp({
         return (
           <ProductListingPage
             products={products}
+            categories={storefrontCategories}
             selectedCategory={selectedCategory}
             searchQuery={searchQuery}
             onSelectProduct={handleSelectProduct}

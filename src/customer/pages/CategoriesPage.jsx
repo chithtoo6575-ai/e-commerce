@@ -1,5 +1,4 @@
-import React, { useState } from 'react'
-import { CATEGORY_DATA } from '../htooIcons'
+import React from 'react'
 import { useTranslation } from '../../lib/i18n'
 
 export default function CategoriesPage({
@@ -8,21 +7,9 @@ export default function CategoriesPage({
   onBack
 }) {
   const { language, t } = useTranslation()
-  const [activeCategory, setActiveCategory] = useState(null)
-
-  // Merge predefined electronic categories with backend categories
-  const allCategories = [
-    ...CATEGORY_DATA.filter((c) => c.id !== 'more'),
-    ...categories
-      .filter((c) => !CATEGORY_DATA.some((pre) => pre.name.toLowerCase() === c.name.toLowerCase()))
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        nameMy: c.nameMy || c.name,
-        image: c.image || c.imageUrl,
-        icon: null
-      }))
-  ]
+  const allCategories = (Array.isArray(categories) ? categories : []).filter((category) =>
+    category && category.enabled !== false && String(category.name || '').trim()
+  )
 
   return (
     <div className="htoo-page-content" style={{ background: '#f8fafc', minHeight: '100vh' }}>
@@ -44,7 +31,7 @@ export default function CategoriesPage({
           gridTemplateColumns: 'repeat(2, 1fr)',
           gap: '12px'
         }}>
-          {allCategories.map((cat) => (
+          {allCategories.length ? allCategories.map((cat) => (
             <div
               key={cat.id || cat.name}
               onClick={() => onSelectCategory(cat.name)}
@@ -75,10 +62,10 @@ export default function CategoriesPage({
                 marginBottom: '10px',
                 overflow: 'hidden'
               }}>
-                {cat.icon ? (
+                {(cat.image || cat.imageUrl) ? (
+                  <img src={cat.image || cat.imageUrl} alt={cat.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : cat.icon ? (
                   cat.icon
-                ) : cat.image ? (
-                  <img src={cat.image} alt={cat.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   <svg viewBox="0 0 24 24" fill="none" stroke="#1565f6" strokeWidth="2" style={{ width: '28px', height: '28px' }}>
                     <rect x="3" y="3" width="7" height="7" rx="1"></rect>
@@ -97,7 +84,11 @@ export default function CategoriesPage({
                 </span>
               )}
             </div>
-          ))}
+          )) : (
+            <div style={{ gridColumn: '1 / -1', background: '#ffffff', borderRadius: '16px', padding: '32px 20px', border: '1px solid #e2e8f0', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              {t('No categories available yet.')}
+            </div>
+          )}
         </div>
       </div>
     </div>
