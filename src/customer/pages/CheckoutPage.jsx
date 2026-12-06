@@ -77,7 +77,58 @@ export default function CheckoutPage({ cart = [], products = [], customer = null
       setConfirmedOrder(result || { orderNumber: 'HTO-PENDING', total })
     } catch (error) { setErrorNotice(error.message || 'Unable to place this order.') } finally { setIsSubmitting(false) }
   }
-  if (confirmedOrder) return <div className="htoo-page-content" style={{ padding: '40px 20px', textAlign: 'center', background: '#f8fafc', minHeight: '100vh' }}><h2 style={{ color: '#0e2042' }}>Order Placed Successfully!</h2><p>Your order has been submitted for processing.</p><strong>{confirmedOrder.orderNumber || confirmedOrder.id}</strong><p style={{ color: '#e61e2b', fontWeight: 800 }}>{formatMMK(confirmedOrder.total || total)}</p><button type="button" className="htoo-btn-primary-action" onClick={() => onViewOrder?.(confirmedOrder)}>View Order Status</button></div>
+  if (confirmedOrder) {
+    const orderNumber = [confirmedOrder.orderNumber, confirmedOrder.order_number]
+      .find((value) => value && value !== 'HTO-PENDING')
+
+    return (
+      <main
+        className="htoo-page-content"
+        style={{
+          minHeight: 'calc(100vh - 80px)',
+          padding: '32px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          background: '#f8fafc'
+        }}
+      >
+        <div style={{ width: '100%', maxWidth: 360 }}>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 64 64"
+            style={{ width: 64, height: 64, marginBottom: 20 }}
+          >
+            <circle cx="32" cy="32" r="30" fill="#16a34a" />
+            <path d="m19 32 9 9 18-19" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <h1 style={{ margin: '0 0 8px', color: '#0e2042', fontSize: 24, fontWeight: 800 }}>
+            Order Successful!
+          </h1>
+          <p style={{ margin: '0 0 20px', color: '#64748b', fontSize: 14 }}>
+            Thank you for your order.
+          </p>
+          {orderNumber && (
+            <p style={{ margin: '0 0 24px', color: '#0e2042', fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>
+              Order Number: {orderNumber}
+            </p>
+          )}
+          <button
+            type="button"
+            className="htoo-btn-primary-action"
+            onClick={() => onViewOrder?.(confirmedOrder)}
+            style={{ width: '100%', maxWidth: 280, margin: '0 auto 16px' }}
+          >
+            View Order
+          </button>
+          <a href="/" style={{ color: '#1565f6', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+            Continue Shopping
+          </a>
+        </div>
+      </main>
+    )
+  }
 
   const newInput = (field, label, type = 'text') => <div className="htoo-form-group"><label className="htoo-form-label">{label}</label><input className="htoo-form-input" type={type} value={newAddress[field]} onChange={(event) => setNewAddress((current) => ({ ...current, [field]: event.target.value }))} /></div>
   return <div className="htoo-page-content" style={{ background: '#f8fafc', minHeight: '100vh' }}>
