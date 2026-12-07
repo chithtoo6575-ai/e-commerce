@@ -76,7 +76,6 @@ export default function DesktopApp({
   wishlistProducts,
   cartSubtotal,
   cartShippingWeightKg,
-  updateCartItem,
   deliveryFee,
   selectedPaymentAccount,
   isCashPayment,
@@ -402,7 +401,7 @@ export default function DesktopApp({
                   {paymentSlip && <figure className="slip-preview review-slip"><img src={paymentSlip} alt={tr('Uploaded payment slip')} /><figcaption>{tr('Uploaded payment slip')}</figcaption></figure>}
                   {isCashPayment && <p className="muted">{tr('Cash on Delivery · no slip required')}</p>}
                 </section>
-                <section><h4>{tr('Items')} ({cart.filter((item) => item.selected !== false).length})</h4>{cart.filter((item) => item.selected !== false).map((item) => {
+                <section><h4>{tr('Items')} ({cart.length})</h4>{cart.map((item) => {
                   const product = products.find((candidate) => String(candidate.id) === String(item.id))
                   const price = Number(product?.discountPrice ?? product?.price ?? item.price)
                   return <p className="review-item" key={item.cartKey || item.id}><span>{item.name}{(item.variants?.size || item.variants?.color) && ` · ${[item.variants.size, item.variants.color].filter(Boolean).join(' / ')}`} × {item.quantity}</span><strong>{formatPrice(price * item.quantity)}</strong></p>
@@ -857,27 +856,10 @@ export default function DesktopApp({
         <section className="section-block desktop-cart-screen">
           <div className="desktop-cart-heading">
             <h3>{tr('Shopping Cart')} ({cart.reduce((count, item) => count + Number(item.quantity || 0), 0)})</h3>
-            {cart.length > 0 && <p>{cart.filter((item) => item.selected !== false).length} {tr('selected')}</p>}
           </div>
-          {cart.length > 0 && (
-            <label className="desktop-cart-select-all">
-              <input
-                type="checkbox"
-                checked={cart.every((item) => item.selected !== false)}
-                onChange={(event) => cart.forEach((item) => updateCartItem(item.cartKey || item.id, { selected: event.target.checked }))}
-              />
-              <span>{tr('Select all')}</span>
-            </label>
-          )}
           <div className="cart-list">
             {cart.map((item) => (
               <article key={item.cartKey || item.id} className="cart-item">
-                <input
-                  type="checkbox"
-                  aria-label={`${tr('Select')} ${item.name}`}
-                  checked={item.selected !== false}
-                  onChange={() => updateCartItem(item.cartKey || item.id, { selected: item.selected === false })}
-                />
                 <img src={products.find((product) => String(product.id) === String(item.id))?.image || item.image} alt={item.name} />
                 <div className="desktop-cart-info">
                   <h4>{item.name}</h4>
@@ -910,7 +892,7 @@ export default function DesktopApp({
             <p>{tr('Delivery')}: {formatPrice(deliveryFee)}</p>
             {couponDiscount > 0 && <p>{tr('Discount')}: −{formatPrice(couponDiscount)}</p>}
             <strong>{tr('Total')}: {formatPrice(cartTotal)}</strong>
-            <button className="btn-primary" disabled={!cart.some((item) => item.selected !== false)} onClick={() => beginCheckout('review')}>{tr('Proceed to Checkout')}</button>
+            <button className="btn-primary" disabled={!cart.length} onClick={() => beginCheckout('review')}>{tr('Proceed to Checkout')}</button>
           </article>
         </section>
       )}

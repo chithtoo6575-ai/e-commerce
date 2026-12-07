@@ -94,13 +94,6 @@ export default function ProfilePage({
 
   return (
     <div className="htoo-page-content" style={{ background: '#f8fafc', minHeight: '100vh' }}>
-      {/* Subpage Header */}
-      <div className="htoo-subpage-header">
-        <div style={{ width: '32px' }} />
-        <h1 className="htoo-subpage-title">My Account</h1>
-        <div style={{ width: '32px' }} />
-      </div>
-
       <div style={{ padding: '14px' }}>
         {/* Profile Card */}
         <div style={{

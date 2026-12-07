@@ -42,8 +42,6 @@ export default function HtooCustomerApp({
   onAddToCart,
   onUpdateCartQuantity,
   onRemoveCartItem,
-  onToggleSelectCartItem,
-  onSelectAllCart,
   // Wishlist Action
   onToggleWishlist,
   // Order Action
@@ -263,8 +261,6 @@ export default function HtooCustomerApp({
             cart={cart}
             onUpdateQuantity={onUpdateCartQuantity}
             onRemoveItem={onRemoveCartItem}
-            onToggleSelect={onToggleSelectCartItem}
-            onSelectAll={onSelectAllCart}
             onProceedToCheckout={() => setCurrentPage('checkout')}
             onStartShopping={() => {
               setCurrentPage('home')
@@ -281,6 +277,7 @@ export default function HtooCustomerApp({
             customer={user}
             addresses={addresses}
             onAddAddress={onAddAddress}
+            onUpdateAddress={onUpdateAddress}
             paymentMethods={paymentMethods}
             deliveryMethods={deliveryMethods}
             cartShippingWeightKg={cartShippingWeightKg}

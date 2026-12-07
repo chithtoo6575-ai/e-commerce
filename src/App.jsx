@@ -63,7 +63,7 @@ function getOrderRequestKey() {
   }
 }
 
-// Identifies one selectable cart line: the product plus its chosen size/color.
+// Identifies one cart line: the product plus its chosen size/color.
 const cartLineKey = (item) => `${item.id}:${item.variants?.size || ''}:${item.variants?.color || ''}`
 
 // The single cart shape the cart API and the order API both expect. Prices, names and
@@ -81,7 +81,7 @@ function buildCartPayload(items) {
     // The same product+variant can arrive twice (e.g. from a guest merge); send one line.
     const existing = lines.get(key)
     if (existing) existing.quantity += quantity
-    else lines.set(key, { id, productId: id, quantity, selected: item.selected !== false, variants: { ...(size ? { size } : {}), ...(color ? { color } : {}) } })
+    else lines.set(key, { id, productId: id, quantity, selected: true, variants: { ...(size ? { size } : {}), ...(color ? { color } : {}) } })
   }
   return [...lines.values()]
 }
@@ -1867,9 +1867,9 @@ export default function App() {
   }
 
   const handleHtooOrderSubmit = async (orderPayload) => {
-    const selectedCart = cart.filter((item) => item.selected !== false)
-    if (!selectedCart.length) {
-      throw new Error('Select available cart items before ordering.')
+    const orderedCart = cart
+    if (!orderedCart.length) {
+      throw new Error('Your cart is empty.')
     }
 
     // Sync the customer's cart with the server BEFORE submitting POST /api/orders,
@@ -1881,7 +1881,7 @@ export default function App() {
       await syncCartToAccount(cart)
     }
 
-    const orderItems = buildCartPayload(selectedCart).map((item) => ({ ...item, selected: true }))
+    const orderItems = buildCartPayload(orderedCart)
     if (!orderItems.length) {
       throw new Error('Your cart is empty.')
     }
@@ -1936,7 +1936,7 @@ export default function App() {
       const savedOrder = mapCustomerOrder(result.order)
       setOrders((current) => [savedOrder, ...current.filter((o) => o.id !== savedOrder.id)])
       setSelectedOrder(savedOrder)
-      setCart((current) => remainingCartFor(result.order, selectedCart, current))
+      setCart((current) => remainingCartFor(result.order, orderedCart, current))
       setPaymentSlip('')
       setCoupon('')
       try { localStorage.removeItem('hto_checkout_draft') } catch {}
@@ -1992,17 +1992,6 @@ export default function App() {
       }}
       onRemoveCartItem={(item) => {
         removeFromCart(item.cartKey || item.id)
-      }}
-      onToggleSelectCartItem={(item) => {
-        setCart((current) => current.map((i) => {
-          if ((i.cartKey || i.id) === (item.cartKey || item.id)) {
-            return { ...i, selected: i.selected === false }
-          }
-          return i
-        }))
-      }}
-      onSelectAllCart={(selectAll) => {
-        setCart((current) => current.map((i) => ({ ...i, selected: selectAll })))
       }}
       onToggleWishlist={(product) => {
         toggleWishlist(product.id)

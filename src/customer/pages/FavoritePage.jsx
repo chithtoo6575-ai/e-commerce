@@ -5,11 +5,19 @@ export default function FavoritePage({
   favorites = [],
   onSelectProduct,
   onAddToCart,
-  onToggleFavorite,
-  onStartShopping
+  onToggleFavorite
 }) {
+  const hasFavorites = Array.isArray(favorites) && favorites.length > 0
   return (
-    <div className="htoo-page-content" style={{ background: '#f8fafc', minHeight: '100vh' }}>
+    <div className="htoo-page-content" style={{
+      background: '#f8fafc',
+      minHeight: '100vh',
+      ...(hasFavorites ? {} : {
+        display: 'flex',
+        flexDirection: 'column',
+        paddingBottom: 'calc(62px + env(safe-area-inset-bottom))'
+      })
+    }}>
       {/* Header */}
       <div className="htoo-subpage-header">
         <div style={{ width: '32px' }} />
@@ -19,8 +27,8 @@ export default function FavoritePage({
         <div style={{ width: '32px' }} />
       </div>
 
-      <div style={{ padding: '14px' }}>
-        {Array.isArray(favorites) && favorites.length > 0 ? (
+      <div style={{ padding: '14px', ...(hasFavorites ? {} : { flex: 1, display: 'flex' }) }}>
+        {hasFavorites ? (
           <div className="htoo-products-grid">
             {favorites.map((item) => (
               <HtooProductCard
@@ -34,27 +42,10 @@ export default function FavoritePage({
             ))}
           </div>
         ) : (
-          <div style={{
-            padding: '60px 20px 20px',
-            textAlign: 'center'
-          }}>
-            <div style={{ fontSize: '42px', marginBottom: '12px', color: '#ff2e4d' }}>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+            <div aria-hidden="true" style={{ fontSize: '42px', color: '#ff2e4d', lineHeight: 1 }}>
               🤍
             </div>
-            <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0e2042', marginBottom: '6px' }}>
-              No Favorites Saved Yet
-            </h3>
-            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '24px' }}>
-              Tap the heart icon on any product to save your favorites here.
-            </p>
-            <button
-              type="button"
-              className="htoo-btn-primary-action"
-              onClick={onStartShopping}
-              style={{ maxWidth: '240px', margin: '0 auto' }}
-            >
-              Explore Products
-            </button>
           </div>
         )}
       </div>

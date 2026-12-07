@@ -6,38 +6,17 @@ export default function CartPage({
   cart = [],
   onUpdateQuantity,
   onRemoveItem,
-  onToggleSelect,
-  onSelectAll,
-  onProceedToCheckout,
-  onStartShopping
+  onProceedToCheckout
 }) {
   const { language, t } = useTranslation()
   const safeCart = Array.isArray(cart) ? cart : []
-  const allSelected = safeCart.length > 0 && safeCart.every((item) => item.selected !== false)
-  const selectedItems = safeCart.filter((item) => item.selected !== false)
-
-
 
   if (!safeCart || safeCart.length === 0) {
     return (
-      <div className="htoo-page-content" style={{ padding: '60px 20px', textAlign: 'center', background: '#f8fafc', minHeight: '100vh' }}>
-        <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#eaf3ff', color: '#1565f6', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto', fontSize: '36px' }}>
+      <div className="htoo-page-content" style={{ display: 'grid', placeItems: 'center', padding: '0 20px 80px', background: '#f8fafc', minHeight: '100vh' }}>
+        <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#eaf3ff', color: '#1565f6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px' }}>
           🛒
         </div>
-        <h2 style={{ fontSize: '18px', fontWeight: '800', color: '#0e2042', marginBottom: '8px' }}>
-          Your Cart is Empty
-        </h2>
-        <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '24px' }}>
-          Looks like you haven't added anything to your cart yet.
-        </p>
-        <button
-          type="button"
-          className="htoo-btn-primary-action"
-          onClick={onStartShopping}
-          style={{ maxWidth: '240px', margin: '0 auto' }}
-        >
-          Start Shopping
-        </button>
       </div>
     )
   }
@@ -54,43 +33,11 @@ export default function CartPage({
       </div>
 
       <div style={{ padding: '14px' }}>
-        {/* Select All Row */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: '#ffffff',
-          padding: '10px 14px',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-          marginBottom: '12px'
-        }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: '#0e2042' }}>
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={(e) => onSelectAll && onSelectAll(e.target.checked)}
-              style={{ width: '16px', height: '16px', accentColor: '#1565f6' }}
-            />
-            <span>{t('Select all')} ({safeCart.length})</span>
-          </label>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            {selectedItems.length} items selected
-          </span>
-        </div>
-
         {/* Cart Items List */}
         {safeCart.map((item) => {
           const itemKey = `${item.id || item.productId}:${item.variants?.size || ''}:${item.variants?.color || ''}`
           return (
             <div key={itemKey} className="htoo-cart-item">
-              <input
-                type="checkbox"
-                checked={item.selected !== false}
-                onChange={() => onToggleSelect && onToggleSelect(item)}
-                style={{ width: '18px', height: '18px', accentColor: '#1565f6', alignSelf: 'center' }}
-              />
-
               {item.image ? (
                 <img src={item.image} alt={item.name} className="htoo-cart-thumb" />
               ) : (
@@ -160,11 +107,10 @@ export default function CartPage({
         <button
           type="button"
           className="htoo-btn-primary-action"
-          disabled={selectedItems.length === 0}
           onClick={() => onProceedToCheckout && onProceedToCheckout()}
           style={{ width: '100%', marginTop: '16px', padding: '14px', fontSize: '15px' }}
         >
-          Proceed to Checkout ({selectedItems.length})
+          Proceed to Checkout ({safeCart.length})
         </button>
       </div>
     </div>

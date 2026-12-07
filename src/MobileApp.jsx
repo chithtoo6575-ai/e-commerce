@@ -1576,7 +1576,7 @@ export default function MobileApp({
                 <button
                   className="mob-btn-checkout"
                   type="button"
-                  disabled={!cart.some((item) => item.selected !== false)}
+                  disabled={!cart.length}
                   onClick={() => beginCheckout('review')}
                 >
                   <span className="mob-btn-checkout-label">{tr('Go to Checkout')}</span>
