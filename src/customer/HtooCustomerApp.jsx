@@ -181,7 +181,7 @@ export default function HtooCustomerApp({
   }
 
   const cartTotalCount = Array.isArray(cart)
-    ? cart.reduce((total, item) => total + (Number(item?.quantity) || 1), 0)
+    ? cart.reduce((total, item) => total + Math.max(1, Math.trunc(Number(item?.quantity) || 1)), 0)
     : 0
 
   useEffect(() => {

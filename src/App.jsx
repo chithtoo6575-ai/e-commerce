@@ -10,6 +10,8 @@ import HtooCustomerApp from './customer/HtooCustomerApp'
 import './storefront.css'
 import { adminStore } from './admin/adminStore'
 import { fetchSupportChannels, mergeSupportChannels } from './lib/supportChannels'
+import { getCheckoutDeliveryOptions, getCheckoutDeliveryFee } from '../shared/checkoutDelivery.js'
+import { addCartQuantity, normalizeCartQuantity, updateCartItemQuantity } from './lib/cartQuantity'
 
 const GUEST_CART_KEY = 'atelier_guest_cart'
 const GUEST_WISHLIST_KEY = 'atelier_guest_wishlist'
@@ -961,18 +963,13 @@ export default function App() {
     const quantity = Number.isSafeInteger(item.quantity) && item.quantity > 0 ? item.quantity : 0
     return totalWeight + weightKg * quantity
   }, 0), [cart, products])
-  const deliveryMethods = useMemo(() => storefrontShippingRates.map((rate) => ({
+  const deliveryMethods = useMemo(() => getCheckoutDeliveryOptions(storefrontShippingRates).map((rate) => ({
       id: rate.id,
-      label: `${rate.region} · ${rate.deliveryType}`,
+      label: rate.checkoutLabel,
       rate
     })), [storefrontShippingRates])
-  const selectedShippingRate = storefrontShippingRates.find((rate) => rate.id === checkoutForm.deliveryMethod)
-  const deliveryFee = selectedShippingRate
-    ? Number(selectedShippingRate.freeThreshold) > 0 && cartSubtotal >= Number(selectedShippingRate.freeThreshold)
-      ? 0
-      : Math.max(0, Number(selectedShippingRate.baseFee) || 0) +
-        Math.ceil(Math.max(0, Number(selectedShippingRate.additionalFee) || 0) * cartShippingWeightKg)
-    : 0
+  const selectedDeliveryMethod = deliveryMethods.find((method) => method.id === checkoutForm.deliveryMethod)
+  const deliveryFee = selectedDeliveryMethod ? getCheckoutDeliveryFee(selectedDeliveryMethod.rate) : 0
   useEffect(() => {
     if (!deliveryMethods.some((method) => method.id === checkoutForm.deliveryMethod)) {
       setCheckoutForm((current) => deliveryMethods.some((method) => method.id === current.deliveryMethod)
@@ -1294,9 +1291,9 @@ export default function App() {
       return false
     }
     const cartKey = `${product.id}:${variants.size || ''}:${variants.color || ''}`
-    const inCart = cart.filter((item) => String(item.id) === String(product.id) &&
+    const inCart = cart.filter((item) => String(item.id || item.productId) === String(product.id) &&
       (!hasVariantStock(product) || variantStockKey(item.variants) === variantStockKey(variants)))
-      .reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+      .reduce((sum, item) => sum + normalizeCartQuantity(item.quantity), 0)
     if (inCart + quantity > availableStock) {
       setError(`Only ${availableStock} item(s) are available.`)
       return false
@@ -1304,7 +1301,7 @@ export default function App() {
     setError('')
     setCart((current) => {
       const existing = current.find((item) => (item.cartKey || `${item.id}:${item.variants?.size || ''}:${item.variants?.color || ''}`) === cartKey)
-      if (existing) return current.map((item) => (item.cartKey || `${item.id}:${item.variants?.size || ''}:${item.variants?.color || ''}`) === cartKey ? { ...item, quantity: item.quantity + quantity } : item)
+      if (existing) return current.map((item) => (item.cartKey || `${item.id}:${item.variants?.size || ''}:${item.variants?.color || ''}`) === cartKey ? { ...item, quantity: addCartQuantity(item.quantity, quantity) } : item)
       return [...current, { id: product.id, cartKey, name: product.name, price: product.price, image: product.image, sku: product.sku, variants, quantity, selected: true }]
     })
     return true
@@ -1338,15 +1335,11 @@ export default function App() {
     }
   }
 
-  function updateQuantity(id, amount) {
-    setCart((current) => current
-      .map((item) => {
-        if ((item.cartKey || item.id) !== id) return item
-        const product = products.find((candidate) => String(candidate.id) === String(item.id))
-        const stock = product ? getProductStock(product, item.variants) : item.quantity
-        return { ...item, quantity: Math.max(1, Math.min(stock || 1, item.quantity + amount)) }
-      })
-      .filter((item) => item.quantity > 0))
+  function updateQuantity(id, requestedQuantity) {
+    setCart((current) => updateCartItemQuantity(current, id, requestedQuantity, (item) => {
+      const product = products.find((candidate) => String(candidate.id) === String(item.id || item.productId))
+      return product ? Math.max(1, getProductStock(product, item.variants)) : Number.MAX_SAFE_INTEGER
+    }))
   }
 
   function removeFromCart(id) {
@@ -1907,8 +1900,9 @@ export default function App() {
       items: orderItems,
       subtotal: resolvedSubtotal,
       deliveryFee: Number(orderPayload.deliveryFee || 0),
-      discount: Number(orderPayload.discount || couponDiscount || 0),
-      couponCode: String(orderPayload.couponCode || (activePromotion ? (activePromotion.code || activePromotion.name) : '') || '').trim(),
+      total: Number(orderPayload.total || 0),
+      discount: Number(orderPayload.discount || 0),
+      couponCode: String(orderPayload.couponCode || '').trim(),
       deliveryMethod: String(orderPayload.deliveryMethod || deliveryMethods[0]?.id || ''),
       paymentMethod: String(orderPayload.paymentMethod || ''),
       paymentAccountId: String(orderPayload.paymentAccountId || ''),
@@ -1982,13 +1976,7 @@ export default function App() {
       onClearError={() => setError('')}
       onAddToCart={handleHtooAddToCart}
       onUpdateCartQuantity={(item, newQty) => {
-        const currentQty = Number(item.quantity) || 1
-        const delta = newQty - currentQty
-        if (newQty <= 0) {
-          removeFromCart(item.cartKey || item.id)
-        } else {
-          updateQuantity(item.cartKey || item.id, delta)
-        }
+        updateQuantity(item.cartKey || item.id, newQty)
       }}
       onRemoveCartItem={(item) => {
         removeFromCart(item.cartKey || item.id)

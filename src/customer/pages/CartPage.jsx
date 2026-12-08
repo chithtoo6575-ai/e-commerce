@@ -1,6 +1,7 @@
 import React from 'react'
 import { formatMMK } from '../htooIcons'
 import { useTranslation } from '../../lib/i18n'
+import { changeCartQuantity } from '../../lib/cartQuantity'
 
 export default function CartPage({
   cart = [],
@@ -27,7 +28,7 @@ export default function CartPage({
       <div className="htoo-subpage-header">
         <div style={{ width: '32px' }} />
         <h1 className="htoo-subpage-title">
-          Shopping Cart ({safeCart.reduce((total, item) => total + (Number(item?.quantity) || 1), 0)})
+          Shopping Cart ({safeCart.reduce((total, item) => total + Math.max(1, Math.trunc(Number(item?.quantity) || 1)), 0)})
         </h1>
         <div style={{ width: '32px' }} />
       </div>
@@ -35,7 +36,8 @@ export default function CartPage({
       <div style={{ padding: '14px' }}>
         {/* Cart Items List */}
         {safeCart.map((item) => {
-          const itemKey = `${item.id || item.productId}:${item.variants?.size || ''}:${item.variants?.color || ''}`
+          const itemKey = item.cartKey || `${item.id || item.productId}:${item.variants?.size || ''}:${item.variants?.color || ''}`
+          const quantity = Math.max(1, Math.trunc(Number(item.quantity) || 1))
           return (
             <div key={itemKey} className="htoo-cart-item">
               {item.image ? (
@@ -59,6 +61,9 @@ export default function CartPage({
                   <div style={{ fontSize: '14px', fontWeight: '800', color: '#e61e2b' }}>
                     {formatMMK(item.price)}
                   </div>
+                  <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748b', marginTop: '3px' }}>
+                    Subtotal: {formatMMK(Number(item.price || 0) * quantity)}
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
@@ -67,18 +72,18 @@ export default function CartPage({
                       type="button"
                       className="htoo-qty-btn"
                       style={{ width: '28px', height: '28px' }}
-                      onClick={() => onUpdateQuantity && onUpdateQuantity(item, (Number(item.quantity) || 1) - 1)}
+                      onClick={() => onUpdateQuantity && onUpdateQuantity(item, changeCartQuantity(quantity, -1))}
                     >
                       -
                     </button>
                     <span className="htoo-qty-val" style={{ width: '32px', fontSize: '12px' }}>
-                      {item.quantity}
+                      {quantity}
                     </span>
                     <button
                       type="button"
                       className="htoo-qty-btn"
                       style={{ width: '28px', height: '28px' }}
-                      onClick={() => onUpdateQuantity && onUpdateQuantity(item, (Number(item.quantity) || 1) + 1)}
+                      onClick={() => onUpdateQuantity && onUpdateQuantity(item, changeCartQuantity(quantity, 1))}
                     >
                       +
                     </button>
@@ -103,6 +108,11 @@ export default function CartPage({
 
 
 
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 4px 0', marginTop: '4px', borderTop: '1px solid #e2e8f0', fontWeight: '800', color: '#0e2042' }}>
+          <span>Cart Total</span>
+          <span>{formatMMK(safeCart.reduce((total, item) => total + Number(item.price || 0) * Math.max(1, Math.trunc(Number(item.quantity) || 1)), 0))}</span>
+        </div>
+
         {/* Proceed to Checkout Button */}
         <button
           type="button"
@@ -110,7 +120,7 @@ export default function CartPage({
           onClick={() => onProceedToCheckout && onProceedToCheckout()}
           style={{ width: '100%', marginTop: '16px', padding: '14px', fontSize: '15px' }}
         >
-          Proceed to Checkout ({safeCart.length})
+          Proceed to Checkout ({safeCart.reduce((total, item) => total + Math.max(1, Math.trunc(Number(item?.quantity) || 1)), 0)})
         </button>
       </div>
     </div>

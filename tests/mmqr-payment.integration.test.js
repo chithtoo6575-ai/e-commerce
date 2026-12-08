@@ -33,6 +33,10 @@ const seededShop = {
     stock: 10,
     enabled: true
   }],
+  shippingRates: [
+    { id: 'configured-free', region: 'Yangon', deliveryType: 'Free', baseFee: 0, freeThreshold: 0, additionalFee: 0, status: 'Active' },
+    { id: 'configured-local', region: 'Yangon', deliveryType: 'Local', baseFee: 1000, freeThreshold: 0, additionalFee: 1000, status: 'Active' }
+  ],
   customers: [],
   categories: [],
   subCategories: []
@@ -189,28 +193,85 @@ test('MMQR payment integration: admin configuration, orders API, and storefront 
   assert.equal(patchPaymentRes.data.payment.mmqrImageUrl, NEW_QR)
 
   // 5. Customer places an order using MMQR without needing accountName / phoneNumber
+  const checkoutCustomer = {
+    name: 'Aung Aung',
+    phone: '09765432100',
+    address: 'No. 123 Bogyoke Rd, Yangon'
+  }
+  const checkoutItems = [{
+    productId: 'prod-mmqr-1',
+    quantity: 1,
+    selected: true
+  }]
+  const forgedAmountRes = await request('/api/orders', {
+    method: 'POST',
+    body: {
+      customer: checkoutCustomer,
+      paymentAccountId: createdId,
+      receipt: { dataUrl: NEW_QR },
+      deliveryMethod: 'configured-local',
+      subtotal: 15000,
+      deliveryFee: 2000,
+      total: 17000,
+      items: checkoutItems
+    }
+  })
+  assert.equal(forgedAmountRes.response.status, 409)
+
+  const invalidReceiptRes = await request('/api/orders', {
+    method: 'POST',
+    body: {
+      customer: checkoutCustomer,
+      paymentAccountId: createdId,
+      receipt: { dataUrl: NEW_QR.replace('image/png', 'image/webp') },
+      deliveryMethod: 'configured-local',
+      subtotal: 15000,
+      deliveryFee: 1000,
+      total: 16000,
+      items: checkoutItems
+    }
+  })
+  assert.equal(invalidReceiptRes.response.status, 400)
+
   const orderRes = await request('/api/orders', {
     method: 'POST',
     body: {
-      customer: {
-        name: 'Aung Aung',
-        phone: '09765432100',
-        address: 'No. 123 Bogyoke Rd, Yangon'
-      },
+      customer: checkoutCustomer,
       paymentAccountId: createdId,
       receipt: { dataUrl: NEW_QR },
-      deliveryMethod: 'standard',
-      items: [{
-        productId: 'prod-mmqr-1',
-        quantity: 1,
-        selected: true
-      }]
+      deliveryMethod: 'configured-local',
+      subtotal: 15000,
+      deliveryFee: 1000,
+      total: 16000,
+      items: checkoutItems
     }
   })
-  assert.equal(orderRes.response.status, 201, `Order placement failed: ${JSON.stringify(orderRes.data)}`)
+  assert.equal(orderRes.response.status, 201, `Order placement failed: ${JSON.stringify(orderRes.data)}\n${output}`)
   assert.ok(orderRes.data.order, 'Order object should be returned')
   assert.equal(orderRes.data.order.status, 'New')
   assert.equal(orderRes.data.order.paymentMethod, 'Shop MMQR Pay')
+  assert.equal(orderRes.data.order.subtotal, 15000)
+  assert.equal(orderRes.data.order.deliveryFee, 1000)
+  assert.equal(orderRes.data.order.total, 16000)
+  assert.equal(orderRes.data.order.paymentAmount, orderRes.data.order.total)
+  assert.equal(orderRes.data.order.receipt.dataUrl, NEW_QR)
+
+  const freeCashOrder = await request('/api/orders', {
+    method: 'POST',
+    body: {
+      customer: checkoutCustomer,
+      paymentAccountId: 'cod',
+      deliveryMethod: 'configured-free',
+      subtotal: 15000,
+      deliveryFee: 0,
+      total: 15000,
+      items: checkoutItems
+    }
+  })
+  assert.equal(freeCashOrder.response.status, 201)
+  assert.equal(freeCashOrder.data.order.deliveryFee, 0)
+  assert.equal(freeCashOrder.data.order.total, 15000)
+  assert.equal(freeCashOrder.data.order.paymentAmount, freeCashOrder.data.order.total)
 
   // 6. Component source code assertions
   const mobileAppSrc = fs.readFileSync(path.join(root, 'src', 'MobileApp.jsx'), 'utf8')

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import nodemailer from 'nodemailer'
 import { STAFF_PERMISSION_KEYS, normalizeStaffPermissions } from './shared/adminPermissions.js'
 import { backupBeforePendingMigrations } from './shared/sqliteBackup.js'
+import { getCheckoutDeliveryOptions, getCheckoutDeliveryFee } from './shared/checkoutDelivery.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const envFile = path.join(root, '.env')
@@ -1397,6 +1398,17 @@ function normalizeChatImage(value) {
   } catch {
     return null
   }
+}
+function normalizePaymentReceiptImage(value) {
+  const match = typeof value === 'string' ? /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value) : null
+  if (!match) return null
+  const [, subtype, encoded] = match
+  if (encoded.length > Math.ceil((5 * 1024 * 1024 * 4) / 3) + 4) return null
+  const image = Buffer.from(encoded, 'base64')
+  if (!image.length || image.length > 5 * 1024 * 1024 || image.toString('base64') !== encoded) return null
+  const isPng = subtype === 'png' && image.length >= 8 && image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  const isJpeg = subtype === 'jpeg' && image.length >= 3 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff
+  return isPng || isJpeg ? value : null
 }
 function saveImageToDisk(dataUrl, originalName = '') {
   if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl)) return null
@@ -4019,21 +4031,11 @@ const server = http.createServer(async (request, response) => {
       }
 
       const deliveryMethodId = String(requestedOrder.deliveryMethod || '')
-      const selectedShippingRate = data.shippingRates.find((rate) => rate.id === deliveryMethodId && rate.status === 'Active')
-      const hasActiveShippingRates = data.shippingRates.some((rate) => rate.status === 'Active')
-      if (!selectedShippingRate) return send(response, 400, { error: hasActiveShippingRates ? 'Select a valid delivery method.' : 'No delivery methods are currently available.' })
-      const isFreeShipping = selectedShippingRate && Number(selectedShippingRate.freeThreshold) > 0 && subtotal >= Number(selectedShippingRate.freeThreshold)
-      const shippingWeightKg = items.reduce((totalWeight, item) => {
-        const product = data.products.find((candidate) => String(candidate.id) === String(item.productId))
-        return totalWeight + Math.max(0, Number(product?.weightKg) || 0) * item.quantity
-      }, 0)
-      const deliveryFee = selectedShippingRate
-        ? isFreeShipping ? 0 : Math.max(0, Number(selectedShippingRate.baseFee) || 0) + Math.ceil(Math.max(0, Number(selectedShippingRate.additionalFee) || 0) * shippingWeightKg)
-        : 0
-      if (!Number.isSafeInteger(deliveryFee)) return send(response, 400, { error: 'The selected shipping rate exceeds the supported order amount.' })
-      const deliveryMethodLabel = selectedShippingRate
-        ? `${selectedShippingRate.region} · ${selectedShippingRate.deliveryType}`
-        : ''
+      const selectedShippingRate = getCheckoutDeliveryOptions(data.shippingRates)
+        .find((rate) => rate.id === deliveryMethodId)
+      if (!selectedShippingRate) return send(response, 400, { error: 'Select a valid delivery method.' })
+      const deliveryFee = getCheckoutDeliveryFee(selectedShippingRate)
+      const deliveryMethodLabel = selectedShippingRate.checkoutLabel
       const couponCode = String(requestedOrder.couponCode || '').trim().toUpperCase()
       const promotion = couponCode ? data.promotions.find((item) => item.enabled && String(item.code || item.name).trim().toUpperCase() === couponCode) : null
       if (couponCode && !promotion) return send(response, 400, { error: 'That promotion is no longer active.' })
@@ -4042,7 +4044,13 @@ const server = http.createServer(async (request, response) => {
       if (promotion?.usageLimit && data.orders.filter((order) => String(order.couponCode || '').toUpperCase() === couponCode).length >= Number(promotion.usageLimit)) return send(response, 400, { error: 'That promotion has reached its usage limit.' })
       const discount = promotion ? Math.max(0, Math.min(subtotal, promotion.type === 'percentage' ? Math.round(subtotal * Number(promotion.amount) / 100) : Number(promotion.amount))) : 0
       const total = subtotal + deliveryFee - discount
-      if (!Number.isFinite(total) || total <= 0) return send(response, 400, { error: 'The order total must be greater than zero.' })
+      if (!Number.isSafeInteger(subtotal) || !Number.isSafeInteger(total) || total <= 0) return send(response, 400, { error: 'The order total must be a supported whole-number amount greater than zero.' })
+      for (const [field, expected] of [['subtotal', subtotal], ['deliveryFee', deliveryFee], ['total', total]]) {
+        if (Object.hasOwn(requestedOrder, field) &&
+          (typeof requestedOrder[field] !== 'number' || !Number.isSafeInteger(requestedOrder[field]) || requestedOrder[field] !== expected)) {
+          return send(response, 409, { error: 'The checkout amount changed. Refresh checkout and review the updated order total.' })
+        }
+      }
 
       const paymentAccountId = String(requestedOrder.paymentAccountId || requestedOrder.paymentMethodId || '')
       const paymentsMap = readPayments()
@@ -4051,8 +4059,8 @@ const server = http.createServer(async (request, response) => {
       const isMmqrPayment = paymentAccountId === 'mmqr' || paymentAccount?.type === 'mmqr' || (paymentAccount?.name && paymentAccount.name.toUpperCase().includes('MMQR')) || Boolean(paymentAccount?.mmqrImageUrl) || Boolean(paymentAccount?.qrCode)
       if (!paymentAccount || paymentAccount.enabled !== true || (!isCashPayment && !isMmqrPayment && (!paymentAccount.accountName || (paymentAccount.type === 'bank' || paymentAccountId === 'bank' ? !paymentAccount.bankName || !paymentAccount.accountNumber : !paymentAccount.phoneNumber)))) return send(response, 400, { error: 'That payment account is not active or fully configured. Refresh checkout and choose another account.' })
       const slipData = requestedOrder.receipt?.dataUrl
-      const receiptDataUrl = slipData ? normalizeChatImage(slipData) : null
-      if (slipData && !receiptDataUrl) return send(response, 400, { error: 'Payment slip must be a JPG, PNG, or WebP image no larger than 5 MB.' })
+      const receiptDataUrl = slipData ? normalizePaymentReceiptImage(slipData) : null
+      if (slipData && !receiptDataUrl) return send(response, 400, { error: 'Payment slip must be a valid JPG or PNG image no larger than 5 MB.' })
       if (!isCashPayment && !receiptDataUrl) return send(response, 400, { error: 'Upload your payment slip before placing this order.' })
 
       const paymentStatus = isCashPayment ? 'Not Required' : 'Pending'

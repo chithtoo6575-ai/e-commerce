@@ -218,16 +218,16 @@ export default function CategoriesPage({
 }
 
 function CategoryModal({ category, onClose, onSave }) {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
+    ...category,
     id: category.id || '',
     name: category.name || '',
-    nameMy: category.nameMy || '',
     storefrontCategory: category.storefrontCategory || 'Men',
     icon: category.icon || '◇',
     image: category.image || '',
     sortOrder: category.sortOrder ?? 1,
     enabled: category.enabled !== false
-  })
+  }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [pendingImageFile, setPendingImageFile] = useState(null)
@@ -311,52 +311,6 @@ function CategoryModal({ category, onClose, onSave }) {
           </div>
 
           <div className="form-group">
-            <label>{adminT("Myanmar Category Name")}</label>
-            <input
-              type="text"
-              placeholder={adminT("Optional Myanmar Unicode name")}
-              value={formData.nameMy}
-              onChange={(e) => setFormData({ ...formData, nameMy: e.target.value })}
-            />
-          </div>
-
-          <div className="form-grid-2">
-            <div className="form-group">
-              <label>{adminT("Storefront Department")}</label>
-              <select
-                value={formData.storefrontCategory}
-                onChange={(e) => setFormData({ ...formData, storefrontCategory: e.target.value })}
-              >
-                <option value="Men">{adminT("Men")}</option>
-                <option value="Women">{adminT("Women")}</option>
-                <option value="Kids">{adminT("Kids")}</option>
-                <option value="Shoes">{adminT("Shoes")}</option>
-                <option value="Accessories">{adminT("Accessories")}</option>
-                <option value="Sale">{adminT("Sale")}</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>{adminT("Sort Order")}</label>
-              <input
-                type="number"
-                value={formData.sortOrder}
-                onChange={(e) => setFormData({ ...formData, sortOrder: Number(e.target.value) })}
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label>{adminT("Icon Symbol or Emoji")}</label>
-            <input
-              type="text"
-              placeholder={adminT("◇ or 👟 or 👔")}
-              value={formData.icon}
-              onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
-            />
-          </div>
-
-          <div className="form-group">
             <label>{adminT("Category Image (Optional)")}</label>
             <input
               type="file"
@@ -364,16 +318,7 @@ function CategoryModal({ category, onClose, onSave }) {
               onChange={handleImageFileChange}
               disabled={saving}
             />
-            <span className="text-muted text-xs">{adminT("Upload a JPG, PNG, or WebP image up to 5 MB, or enter an image URL.")}</span>
-            <input
-              type="text"
-              placeholder={adminT("https://...")}
-              value={pendingImageFile ? '' : formData.image}
-              onChange={(e) => {
-                setPendingImageFile(null)
-                setFormData({ ...formData, image: e.target.value })
-              }}
-            />
+            <span className="text-muted text-xs">{adminT("Upload a JPG, PNG, or WebP image up to 5 MB.")}</span>
             {formData.image && (
               <div className="admin-category-image-preview">
                 <img src={formData.image} alt={adminT("Preview")} />
@@ -381,21 +326,10 @@ function CategoryModal({ category, onClose, onSave }) {
             )}
           </div>
 
-          <div className="form-checkboxes">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={formData.enabled}
-                onChange={(e) => setFormData({ ...formData, enabled: e.target.checked })}
-              />
-              <span>{adminT("Enabled & Visible in Shop")}</span>
-            </label>
-          </div>
-
           <div className="modal-footer">
             <button type="button" className="admin-btn-secondary" onClick={onClose} disabled={saving}>{' ' + adminT("Cancel") + ' '}</button>
             <button type="submit" className="admin-btn-gold" disabled={saving}>
-              {adminT(saving ? 'Saving...' : formData.id ? 'Save Changes' : 'Create Category')}
+              {adminT(saving ? 'Saving...' : 'Save Category')}
             </button>
           </div>
         </form>

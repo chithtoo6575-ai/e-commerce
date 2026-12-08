@@ -3,6 +3,7 @@ import { formatMMK } from '../htooIcons'
 import HtooProductCard from '../HtooProductCard'
 import { getProductStock, getProductVariants } from '../../lib/productVariants'
 import { useTranslation } from '../../lib/i18n'
+import { changeCartQuantity } from '../../lib/cartQuantity'
 
 export default function ProductDetailsPage({
   product,
@@ -59,7 +60,7 @@ export default function ProductDetailsPage({
     : null)
 
   const handleQtyChange = (delta) => {
-    setQuantity((prev) => Math.max(1, Math.min(prev + delta, Math.max(1, availableStock))))
+    setQuantity((prev) => changeCartQuantity(prev, delta, Math.max(1, availableStock)))
   }
 
   const handleAdd = () => {
